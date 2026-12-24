@@ -193,8 +193,21 @@ viewsは意見が分かれる論点があるときだけ2〜3個、なければ�
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const S = (v, n = 2000) => String(v ?? '').slice(0, n);
 
+// 誰でも知っている言葉は、AIが解説を付けても外す
+const COMMON = new Set(['AI', 'ＡＩ', 'ATM', 'ＡＴＭ', 'SNS', 'ＳＮＳ', '国連', '消費税', '警察', '政府', '首相', '選挙', '株価', '提携', 'スマートフォン', 'スマホ', 'インターネット', '個人情報', '物価', '円安', '円高', '金融機関']);
+function dropCommon(d) {
+  const drop = new Set((d.terms || []).map(t => String(t.term).replace(/[〔〕]/g, '').trim()).filter(t => COMMON.has(t)));
+  for (const w of COMMON) drop.add(w);
+  const unwrap = v => typeof v === 'string' ? v.replace(/〔([^〕]{1,40})〕/g, (m, t) => drop.has(t.trim()) ? t : m) : v;
+  d.body = unwrap(d.body); d.impact = unwrap(d.impact); d.next = unwrap(d.next);
+  if (Array.isArray(d.summary)) d.summary = d.summary.map(unwrap);
+  d.terms = (d.terms || []).filter(t => !drop.has(String(t.term).replace(/[〔〕]/g, '').trim()));
+  return d;
+}
+
 function clean(d) {
   if (!d || !d.body || !Array.isArray(d.quiz)) throw new Error('形式が不正');
+  d = dropCommon(d);
   const quiz = d.quiz.slice(0, 5).map(q => {
     const choices = (q.choices || []).map(c => S(c, 200)); const ans = choices[q.answer | 0]; const ch = shuffle(choices);
     return { q: S(q.q, 300), choices: ch, answer: ch.indexOf(ans), explain: S(q.explain, 300) };
