@@ -1,0 +1,14 @@
+{
+  "keepHours": 24,
+  "perGenrePerRun": 3,
+  "genres": [
+    { "name": "政治", "feeds": ["https://www.nhk.or.jp/rss/news/cat4.xml"] },
+    { "name": "経済", "feeds": ["https://www.nhk.or.jp/rss/news/cat5.xml", "https://news.yahoo.co.jp/rss/topics/business.xml"] },
+    { "name": "国際", "feeds": ["https://www.nhk.or.jp/rss/news/cat6.xml", "https://news.yahoo.co.jp/rss/topics/world.xml"] },
+    { "name": "社会", "feeds": ["https://www.nhk.or.jp/rss/news/cat1.xml", "https://news.yahoo.co.jp/rss/topics/domestic.xml"] },
+    { "name": "テクノロジー", "feeds": ["https://news.yahoo.co.jp/rss/topics/it.xml", "https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml"] },
+    { "name": "エンタメ", "feeds": ["https://news.yahoo.co.jp/rss/topics/entertainment.xml"] },
+    { "name": "科学・環境", "feeds": ["https://www.nhk.or.jp/rss/news/cat3.xml", "https://news.yahoo.co.jp/rss/topics/science.xml"] },
+    { "name": "スポーツ", "feeds": ["https://news.yahoo.co.jp/rss/topics/sports.xml"] }
+  ]
+}

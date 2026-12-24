@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ニュース塾">
+<meta name="theme-color" content="#e2381f">
+<title>ニュース塾</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111315);--ink:light-dark(#121212,#eceae6);--sub:light-dark(#5d5d5d,#a7a49e);
+--line:light-dark(#e6e3de,#2a2d31);--card:light-dark(#f6f4f0,#1a1d20);
+--acc:light-dark(#e2381f,#ff6a4d);--accInk:#fff;--mark:light-dark(#ffe46b,#6b5a00);--ok:light-dark(#127a46,#4fd08c);--ng:light-dark(#c42a1a,#ff7a66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif;line-height:1.25;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--acc)}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header.top{background:var(--acc);color:var(--accInk);padding:calc(14px + env(safe-area-inset-top)) 0 18px}
+header.top .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.logo{font-size:34px;font-weight:900;letter-spacing:.02em}
+.date{font-size:14px;opacity:.9}
+.streak{text-align:right;font-size:13px;line-height:1.3}
+.streak b{display:block;font-size:30px;font-family:"Zen Kaku Gothic New",sans-serif;font-weight:900}
+.band{background:var(--ink);color:var(--bg)}
+.band .wrap{display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:12px}
+.band p{margin:0;font-size:15px}
+.band button{background:var(--acc);color:#fff;border:0;border-radius:999px;padding:10px 16px;min-height:44px;font-weight:700;flex:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:14px 0 6px;scrollbar-width:none}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;padding:12px 18px;min-height:48px}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.5}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.list{display:grid;gap:0;margin-top:8px}
+.item{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:16px 0}
+.item h3{font-size:19px;font-weight:700}
+.meta{font-size:13px;color:var(--sub);display:flex;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.tag{font-weight:700;color:var(--acc)}
+.item p{margin:6px 0 0;color:var(--sub);font-size:15px}
+.item.read h3{color:var(--sub)}
+.item.read .meta::after{content:"読んだ";color:var(--ok);font-weight:700}
+.empty{padding:28px 0;color:var(--sub)}
+.hero{padding:22px 0 6px}
+.hero h2{font-size:clamp(26px,6vw,38px);font-weight:900}
+.hero p{color:var(--sub);margin:8px 0 0}
+.note{font-size:13px;color:var(--sub)}
+.status{display:flex;gap:10px;align-items:center;padding:14px;background:var(--card);border-radius:12px;margin:12px 0;font-size:15px}
+.spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;flex:none}
+@keyframes s{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+/* article */
+.back{background:none;border:0;padding:12px 0;min-height:44px;color:var(--sub);font-size:15px}
+.art h2{font-size:clamp(24px,6vw,34px);font-weight:900;margin:4px 0 10px}
+.sum{background:var(--card);border-left:6px solid var(--acc);padding:14px 16px;border-radius:0 12px 12px 0;margin:16px 0}
+.sum h3,.sec h3{font-size:15px;color:var(--acc);margin-bottom:6px}
+.sum ol{margin:0;padding-left:1.3em}
+.sum li{margin:4px 0}
+.body{font-size:17px;line-height:1.9}
+.body p{margin:0 0 1em}
+.term{border:0;background:linear-gradient(transparent 55%,var(--mark) 55%);padding:0 1px;font-weight:700;border-radius:2px;font-size:inherit;line-height:inherit}
+.sec{margin:22px 0}
+.views{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.view{background:var(--card);border-radius:12px;padding:12px 14px;font-size:15px}
+.view b{display:block;font-size:14px;margin-bottom:2px}
+.quiz{border-top:3px solid var(--ink);padding-top:16px;margin-top:28px}
+.quiz h3{font-size:22px;color:var(--ink)}
+.q{margin:18px 0}
+.q p.qt{font-weight:700;margin:0 0 8px}
+.ch{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:12px 14px;margin:8px 0;min-height:48px;font-size:16px}
+.ch.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}
+.ch.ng{border-color:var(--ng);background:color-mix(in srgb,var(--ng) 12%,var(--bg))}
+.ex{font-size:15px;padding:10px 14px;border-radius:10px;background:var(--card)}
+.res{font-weight:700}
+.ask{display:flex;gap:8px;margin-top:8px}
+.ask input,.search,textarea.search{flex:1;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:48px}
+.src{font-size:13px;color:var(--sub)}
+.src a{word-break:break-all}
+/* sheet */
+.sheet{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:3px solid var(--acc);border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);padding:18px 18px calc(22px + env(safe-area-inset-bottom));z-index:30;max-height:70vh;overflow:auto;transform:translateY(110%);transition:transform .22s}
+.sheet.on{transform:none}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+.sheet h3{font-size:26px;font-weight:900}
+.sheet .yomi{color:var(--sub);font-size:14px}
+.sheet p{font-size:17px;margin:10px 0}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:29;display:none}
+.shade.on{display:block}
+/* tabs */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav.tabs button{background:none;border:0;padding:10px 0 8px;min-height:60px;font-size:13px;color:var(--sub);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-current=page]{color:var(--acc);font-weight:700}
+.badge{background:var(--acc);color:#fff;border-radius:999px;font-size:11px;padding:0 6px;margin-left:2px}
+/* review */
+.card{background:var(--card);border-radius:16px;padding:20px;margin:14px 0}
+.card .kind{font-size:13px;color:var(--acc);font-weight:700}
+.card h3{font-size:24px;font-weight:900;margin:6px 0}
+.prog{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:14px}
+.prog i{display:block;height:100%;background:var(--acc)}
+/* glossary */
+.gl{border-bottom:1px solid var(--line);padding:14px 0}
+.gl b{font-size:18px;font-family:"Zen Kaku Gothic New",sans-serif}
+.gl .yomi{color:var(--sub);font-size:13px;margin-left:6px}
+.gl p{margin:4px 0}
+.gl small{color:var(--sub)}
+/* stats */
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.big div{background:var(--card);border-radius:14px;padding:14px}
+.big b{display:block;font-size:34px;font-family:"Zen Kaku Gothic New",sans-serif;font-weight:900;line-height:1.1}
+.big span{font-size:13px;color:var(--sub)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px}
+.cal i{aspect-ratio:1;border-radius:6px;background:var(--line)}
+.cal i.on{background:var(--acc)}
+.cal i.today{outline:2px solid var(--ink)}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bar span{height:12px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar span i{display:block;height:100%;background:var(--ink)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div><div class="logo">ニュース塾</div><div class="date" id="today"></div></div>
+  <div class="streak"><b id="streak">0</b>日連続</div>
+</div></header>
+<div class="band"><div class="wrap"><p id="dueText">今日の復習を確認中…</p><button id="dueGo" class="hide">復習する</button></div></div>
+
+<main class="wrap">
+  <section id="v-news">
+    <div class="hero"><h2>今日のニュース</h2><p>3時間おきに新しい記事が届くよ。気になるジャンルを黒く選んで、読みたい記事をタップ。</p></div>
+    <div class="chips" id="chips" role="group" aria-label="ジャンル"></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" id="reloadBtn">最新にする</button><span class="note" id="updNote"></span></div>
+    <div id="newsStatus"></div>
+    <div class="list" id="newsList"></div>
+  </section>
+
+  <section id="v-art" class="hide"></section>
+
+  <section id="v-review" class="hide">
+    <div class="hero"><h2>復習</h2><p>読んだ翌日、3日後、1週間後、2週間後、1か月後にもう一度出るよ。</p></div>
+    <div id="reviewBox"></div>
+  </section>
+
+  <section id="v-terms" class="hide">
+    <div class="hero"><h2>用語帳</h2><p>記事でタップした言葉がたまっていく。復習にも出るよ。</p></div>
+    <input class="search" id="termSearch" type="search" placeholder="用語をさがす" aria-label="用語をさがす">
+    <div id="termList"></div>
+  </section>
+
+  <section id="v-stats" class="hide">
+    <div class="hero"><h2>記録</h2></div>
+    <div class="big" id="bigStats"></div>
+    <h3 style="font-size:17px">この4週間</h3>
+    <div class="cal" id="cal"></div>
+    <h3 style="font-size:17px;margin-top:22px">よく読むジャンル</h3>
+    <div id="genreBars"></div>
+    <div class="sec">
+      <h3>記録のバックアップ</h3>
+      <p class="note">記録はこのiPhoneの中だけに保存されているよ。機種変更のときや念のために、コピーしてメモなどに貼っておける。</p>
+      <div class="row"><button class="btn ghost" id="bkCopy">記録をコピー</button><button class="btn ghost" id="bkOpen">記録を戻す</button></div>
+      <div id="bkBox" class="hide" style="margin-top:10px">
+        <textarea id="bkText" rows="5" class="search" style="width:100%" aria-label="バックアップの文字"></textarea>
+        <button class="btn" id="bkRestore" style="margin-top:8px">この内容で戻す</button>
+      </div>
+      <p class="note" id="bkNote"></p>
+    </div>
+  </section>
+</main>
+
+<div class="shade" id="shade"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <h3 id="shT"></h3><div class="yomi" id="shY"></div><p id="shE"></p>
+  <p class="note" id="shN"></p>
+  <button class="btn ghost" id="shClose" style="width:100%">閉じる</button>
+</div>
+
+<nav class="tabs" aria-label="メニュー">
+  <button data-v="news" aria-current="page"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>ニュース</button>
+  <button data-v="review"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg><span>復習<span class="badge hide" id="tabBadge"></span></span></button>
+  <button data-v="terms"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>用語帳</button>
+  <button data-v="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>記録</button>
+</nav>
+
+<script>
+{
+const GENRES=['政治','経済','国際','社会','テクノロジー','エンタメ','科学・環境','スポーツ'];
+const STEPS=[1,3,7,14,30];
+const KEY='nj2:state';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https?:\/\//.test(String(u||''))?String(u):'';
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dstr(new Date());
+const addDays=(s,n)=>{const[y,m,d]=s.split('-').map(Number);return dstr(new Date(y,m-1,d+n))};
+const hash=s=>{let h=5381;for(const c of String(s))h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const hm=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+pad(d.getMinutes())};
+
+/* ---------- 記録（このブラウザに保存） ---------- */
+const st={interests:['政治','経済','国際','社会'],days:[],genreCount:{},readIds:[],terms:[],cards:[],answers:{},view:'news'};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+st.view='news';
+const save=()=>{try{const{view,...rest}=st;rest.readIds=rest.readIds.slice(-800);localStorage.setItem(KEY,JSON.stringify(rest))}catch(e){}};
+const isRead=id=>st.readIds.includes(id);
+function markDay(){const t=today();if(!st.days.includes(t))st.days.push(t)}
+
+/* ---------- ニュースのデータ ---------- */
+let news=[],updated=0,loadedAt=0;const artCache={};
+async function loadNews(){
+  $('newsStatus').innerHTML='';
+  try{
+    const r=await fetch('data/index.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();news=j.items||[];updated=j.updated||0;loadedAt=Date.now();
+  }catch(e){$('newsStatus').innerHTML='<p class="status">ニュースを読み込めなかったよ。電波を確認して「最新にする」を押してね。</p>'}
+  renderNews();
+}
+$('reloadBtn').onclick=loadNews;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-loadedAt>20*60e3)loadNews()});
+
+/* ---------- 画面の切り替え ---------- */
+function show(v){
+  st.view=v;
+  for(const s of['news','art','review','terms','stats'])$('v-'+s).classList.toggle('hide',s!==v);
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v||(v==='art'&&b.dataset.v==='news')?'page':'false'));
+  if(v==='review')renderReview(true);if(v==='terms')renderTerms();if(v==='stats')renderStats();if(v==='news')renderNews();
+  scrollTo(0,0);
+}
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+
+/* ---------- 上の帯 ---------- */
+function streak(){let n=0,d=today();const set=new Set(st.days);if(!set.has(d))d=addDays(d,-1);while(set.has(d)){n++;d=addDays(d,-1)}return n}
+const dueCards=()=>st.cards.filter(c=>c.due<=today());
+function renderTop(){
+  const d=new Date();$('today').textContent=(d.getMonth()+1)+'月'+d.getDate()+'日（'+'日月火水木金土'[d.getDay()]+'）';
+  $('streak').textContent=streak();
+  const n=dueCards().length;
+  $('dueText').textContent=n?'今日の復習が '+n+' 問あるよ':'今日の復習はなし。ニュースを1本読もう';
+  $('dueGo').classList.toggle('hide',!n);
+  $('tabBadge').textContent=n;$('tabBadge').classList.toggle('hide',!n);
+}
+$('dueGo').onclick=()=>show('review');
+
+/* ---------- 一覧 ---------- */
+function renderChips(){
+  $('chips').innerHTML=GENRES.map(g=>`<button class="chip" data-g="${esc(g)}" aria-pressed="${st.interests.includes(g)}">${esc(g)}</button>`).join('');
+}
+$('chips').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;const g=b.dataset.g;const i=st.interests.indexOf(g);
+  if(i<0)st.interests.push(g);else if(st.interests.length>1)st.interests.splice(i,1);
+  save();renderNews();
+});
+function renderNews(){
+  renderChips();
+  $('updNote').textContent=updated?'最終更新 '+hm(updated)+'・'+news.length+'本':'';
+  const items=news.filter(n=>st.interests.includes(n.genre)||!GENRES.includes(n.genre));
+  if(!news.length){$('newsList').innerHTML=loadedAt?'<p class="empty">まだ記事がないよ。次の自動収集（7・10・13・16・19・22・1時ごろ）を待ってね。</p>':'<p class="empty">読み込み中…</p>';return}
+  $('newsList').innerHTML=items.length?items.map(n=>`<button class="item${isRead(n.id)?' read':''}" data-id="${esc(n.id)}"><div class="meta"><span class="tag">${esc(n.genre)}</span><span>${esc(n.source)}</span><span>${esc(hm(n.collectedAt))}</span>${n.level?`<span>${esc(n.level)}</span>`:''}</div><h3>${esc(n.title)}</h3><p>${esc(n.gist)}</p></button>`).join(''):'<p class="empty">選んだジャンルの記事は今ないよ。</p>';
+}
+$('newsList').addEventListener('click',e=>{const b=e.target.closest('.item');if(b)openArticle(b.dataset.id)});
+
+/* ---------- 記事 ---------- */
+let cur=null;
+async function openArticle(id){
+  const n=news.find(x=>x.id===id);if(!n)return;
+  show('art');
+  const box=$('v-art');
+  box.innerHTML=`<button class="back" id="backBtn">← 一覧にもどる</button><div class="art"><div class="meta"><span class="tag">${esc(n.genre)}</span><span>${esc(n.source)}</span><span>${esc(hm(n.collectedAt))}</span></div><h2>${esc(n.title)}</h2><div id="artBody"><div class="status"><span class="spin"></span><span>読み込み中…</span></div></div></div>`;
+  $('backBtn').onclick=()=>show('news');
+  try{
+    let d=artCache[id];
+    if(!d){const r=await fetch('data/a/'+encodeURIComponent(id)+'.json');if(!r.ok)throw new Error(r.status===404?'gone':'HTTP '+r.status);d=await r.json();artCache[id]=d}
+    cur={news:n,data:d};renderArticle();
+  }catch(e){$('artBody').innerHTML=`<p class="status">${e.message==='gone'?'この記事は24時間たったので消えたよ。一覧を最新にしてね。':'読み込めなかったよ。電波を確認してもう一度開いてね。'}</p>`}
+}
+function withTerms(text){
+  return esc(text).replace(/〔([^〕]{1,40})〕/g,(m,t)=>`<button class="term" data-term="${t}">${t}</button>`);
+}
+function renderArticle(){
+  const{news:n,data:d}=cur;const id=n.id;
+  if(!isRead(id)){st.readIds.push(id);markDay();st.genreCount[n.genre]=(st.genreCount[n.genre]||0)+1;save();renderTop()}
+  const url=safeUrl(d.url||n.url);
+  $('artBody').innerHTML=`
+  <div class="sum"><h3>3行でいうと</h3><ol>${(d.summary||[]).map(s=>`<li>${withTerms(s)}</li>`).join('')}</ol></div>
+  <p class="note">黄色い線の言葉はタップで意味が出るよ</p>
+  <div class="body">${String(d.body||'').split(/\n+/).filter(Boolean).map(p=>`<p>${withTerms(p)}</p>`).join('')}</div>
+  ${d.impact?`<div class="sec"><h3>自分にどう関係する？</h3><p>${withTerms(d.impact)}</p></div>`:''}
+  ${d.views?.length?`<div class="sec"><h3>いろんな見方</h3><div class="views">${d.views.map(v=>`<div class="view"><b>${esc(v.side)}</b>${esc(v.text)}</div>`).join('')}</div></div>`:''}
+  ${d.next?`<div class="sec"><h3>次に注目</h3><p>${withTerms(d.next)}</p></div>`:''}
+  <div class="sec"><h3>わからない言葉を調べる</h3><form class="ask" id="askForm"><input id="askWord" placeholder="例：日銀短観" aria-label="わからない言葉"><button class="btn">調べる</button></form><p class="note">Wikipediaの説明を出して、用語帳に入れるよ</p></div>
+  <div class="quiz"><h3>小テスト</h3><p class="note">答えた問題は明日から復習に出るよ</p><div id="qz"></div><p class="res" id="qres"></p></div>
+  <div class="sec src"><h3>出典</h3>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">元記事を読む（${esc(n.source)}）</a>`:'なし'}<p>要約と解説はAIが元記事をもとに作ったもの。大事な点は元記事で確かめてね。</p></div>`;
+  renderQuiz();
+  $('askForm').addEventListener('submit',async e=>{
+    e.preventDefault();const w=$('askWord').value.trim();if(!w)return;
+    const btn=e.target.querySelector('button');btn.disabled=true;btn.textContent='…';
+    const t=await wiki(w);
+    if(t){d.terms=d.terms||[];d.terms.push(t);openTerm(t);$('askWord').value=''}
+    else openTerm({term:w,yomi:'',explain:'Wikipediaに説明が見つからなかったよ。別の言い方で試してみて。'},true);
+    btn.disabled=false;btn.textContent='調べる';
+  });
+}
+async function wiki(w){
+  const sum=async title=>{const r=await fetch('https://ja.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title));if(!r.ok)return null;const j=await r.json();if(!j.extract||j.type==='disambiguation')return null;return j};
+  try{
+    let j=await sum(w);
+    if(!j){const r=await fetch('https://ja.wikipedia.org/w/api.php?action=opensearch&limit=1&format=json&origin=*&search='+encodeURIComponent(w));const a=await r.json();if(a?.[1]?.[0])j=await sum(a[1][0])}
+    if(!j)return null;
+    let ex=String(j.extract);if(ex.length>220)ex=ex.slice(0,220)+'…';
+    return{term:w,yomi:j.title!==w?String(j.title):'',explain:ex+'（Wikipediaより）'};
+  }catch(e){return null}
+}
+$('v-art').addEventListener('click',e=>{
+  const b=e.target.closest('.term');if(!b||!cur?.data)return;
+  const name=b.dataset.term;const ts=cur.data.terms||[];
+  const t=ts.find(x=>x.term===name)||ts.find(x=>name.includes(x.term)||x.term.includes(name));
+  openTerm(t||{term:name,yomi:'',explain:'説明が見つからなかったよ。下の「わからない言葉を調べる」で調べてみて。'},!t);
+});
+function renderQuiz(){
+  const qs=cur.data.quiz||[];const id=cur.news.id;const ans=(st.answers[id]||[]).slice();while(ans.length<qs.length)ans.push(null);
+  const draw=()=>{
+    $('qz').innerHTML=qs.map((q,i)=>`<div class="q"><p class="qt">Q${i+1}. ${esc(q.q)}</p>${q.choices.map((c,j)=>{let cls='';if(ans[i]!==null){if(j===q.answer)cls=' ok';else if(j===ans[i])cls=' ng'}return`<button class="ch${cls}" data-i="${i}" data-j="${j}" ${ans[i]!==null?'disabled':''}>${esc(c)}</button>`}).join('')}${ans[i]!==null?`<div class="ex"><b style="color:var(${ans[i]===q.answer?'--ok':'--ng'})">${ans[i]===q.answer?'正解！':'ざんねん'}</b> ${esc(q.explain)}</div>`:''}</div>`).join('');
+    const n=ans.filter(x=>x!==null).length;
+    $('qres').textContent=n===qs.length&&qs.length?qs.length+'問中 '+ans.filter((x,i)=>x===qs[i].answer).length+'問正解':'';
+  };
+  draw();
+  $('qz').onclick=e=>{
+    const b=e.target.closest('.ch');if(!b||b.disabled)return;const i=+b.dataset.i,j=+b.dataset.j;if(ans[i]!==null)return;
+    ans[i]=j;st.answers[id]=ans;draw();
+    const q=qs[i];const cid=hash(id+q.q);
+    if(!st.cards.some(c=>c.id===cid))st.cards.push({id:cid,type:'q',q:q.q,choices:q.choices,answer:q.answer,explain:q.explain,src:cur.news.title,genre:cur.news.genre,level:0,due:addDays(today(),1),tries:1,correct:j===q.answer?1:0});
+    // 回答の記録は最新300記事分まで
+    const ids=Object.keys(st.answers);if(ids.length>300)for(const k of ids.slice(0,ids.length-300))delete st.answers[k];
+    save();renderTop();
+  };
+}
+
+/* ---------- 用語のシート ---------- */
+function openTerm(t,noSave){
+  $('shT').textContent=t.term;$('shY').textContent=t.yomi||'';$('shE').textContent=t.explain||'';$('shN').textContent='';
+  if(!noSave&&cur){
+    const id=hash(t.term);
+    if(!st.terms.some(x=>x.id===id)){
+      st.terms.push({id,term:t.term,yomi:t.yomi||'',explain:t.explain||'',src:cur.news.title,added:today()});
+      st.cards.push({id:'t'+id,type:'t',term:t.term,yomi:t.yomi||'',explain:t.explain||'',src:cur.news.title,level:0,due:addDays(today(),1),tries:0,correct:0});
+      save();renderTop();
+      $('shN').textContent='用語帳に追加したよ。明日の復習に出る。';
+    }else $('shN').textContent='用語帳に入っている言葉だよ。';
+  }
+  $('sheet').classList.add('on');$('shade').classList.add('on');$('shClose').focus();
+}
+const closeSheet=()=>{$('sheet').classList.remove('on');$('shade').classList.remove('on')};
+$('shClose').onclick=closeSheet;$('shade').onclick=closeSheet;
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+/* ---------- 復習 ---------- */
+let rq=[],ri=0,rDone=0,rOk=0;
+function grade(c,ok){
+  c.tries=(c.tries||0)+1;if(ok)c.correct=(c.correct||0)+1;
+  c.level=ok?Math.min((c.level||0)+1,STEPS.length-1):0;
+  c.due=addDays(today(),ok?STEPS[c.level]:1);c.last=today();save();
+}
+function renderReview(reset){
+  if(reset){rq=shuffle(dueCards());ri=0;rDone=0;rOk=0}
+  const box=$('reviewBox');
+  if(!rq.length){box.innerHTML='<p class="empty">今日の復習はないよ。記事の小テストに答えたり、用語をタップしたりすると、次の日から出てくる。</p>';return}
+  if(ri>=rq.length){markDay();save();renderTop();box.innerHTML=`<div class="card"><div class="kind">おつかれさま</div><h3>${rDone}問中 ${rOk}問 覚えてた</h3><p>まちがえたものは明日もう一度出るよ。</p></div><button class="btn ghost" id="toNews">ニュースへ</button>`;$('toNews').onclick=()=>show('news');return}
+  const c=rq[ri];const pct=Math.round(ri/rq.length*100);
+  const head=`<div class="prog" aria-label="進み具合"><i style="width:${pct}%"></i></div><p class="note">${ri+1} / ${rq.length}</p>`;
+  if(c.type==='q'){
+    box.innerHTML=head+`<div class="card"><div class="kind">小テスト・${esc(c.genre||'')}</div><p style="font-weight:700;font-size:18px">${esc(c.q)}</p>${c.choices.map((ch,j)=>`<button class="ch" data-j="${j}">${esc(ch)}</button>`).join('')}<div id="rex"></div><p class="note">出典: ${esc(c.src)}</p></div>`;
+    box.querySelectorAll('.ch').forEach(b=>b.onclick=()=>{
+      const j=+b.dataset.j,ok=j===c.answer;
+      box.querySelectorAll('.ch').forEach((x,k)=>{x.disabled=true;if(k===c.answer)x.classList.add('ok');else if(k===j)x.classList.add('ng')});
+      $('rex').innerHTML=`<div class="ex"><b style="color:var(${ok?'--ok':'--ng'})">${ok?'正解！':'ざんねん'}</b> ${esc(c.explain)}</div><button class="btn" id="rnext" style="width:100%;margin-top:12px">次へ</button>`;
+      grade(c,ok);rDone++;if(ok)rOk++;
+      $('rnext').onclick=()=>{ri++;renderReview()};$('rnext').focus();
+    });
+  }else{
+    box.innerHTML=head+`<div class="card"><div class="kind">用語</div><h3>${esc(c.term)}</h3><p class="note">意味を思い出してから、めくってね</p><div id="rex"><button class="btn" id="flip" style="width:100%">意味を見る</button></div><p class="note">出典: ${esc(c.src)}</p></div>`;
+    $('flip').onclick=()=>{
+      $('rex').innerHTML=`<p class="note">${esc(c.yomi)}</p><p style="font-size:17px">${esc(c.explain)}</p><div class="row"><button class="btn ghost" id="ng" style="flex:1">忘れてた</button><button class="btn" id="ok" style="flex:1">覚えてた</button></div>`;
+      const go=ok=>{grade(c,ok);rDone++;if(ok)rOk++;ri++;renderReview()};
+      $('ok').onclick=()=>go(true);$('ng').onclick=()=>go(false);
+    };
+  }
+}
+
+/* ---------- 用語帳 ---------- */
+function renderTerms(){
+  const q=$('termSearch').value.trim();
+  const list=st.terms.filter(t=>!q||t.term.includes(q)||(t.yomi||'').includes(q)||(t.explain||'').includes(q)).slice().reverse();
+  $('termList').innerHTML=list.length?list.map(t=>`<div class="gl"><b>${esc(t.term)}</b><span class="yomi">${esc(t.yomi)}</span><p>${esc(t.explain)}</p><small>${esc(t.added)}・${esc(t.src)}</small></div>`).join(''):`<p class="empty">${st.terms.length?'見つからなかったよ。':'まだ用語がないよ。記事の黄色い線の言葉をタップするとここにたまる。'}</p>`;
+}
+$('termSearch').addEventListener('input',renderTerms);
+
+/* ---------- 記録 ---------- */
+function renderStats(){
+  const tries=st.cards.reduce((s,c)=>s+(c.tries||0),0),cor=st.cards.reduce((s,c)=>s+(c.correct||0),0);
+  const learned=st.cards.filter(c=>(c.level||0)>=3).length;
+  const big=[[streak(),'日連続'],[st.readIds.length,'読んだ記事'],[st.terms.length,'たまった用語'],[tries?Math.round(cor/tries*100)+'%':'—','正答率'],[learned,'定着した問題（1週間以上）'],[st.days.length,'学んだ日数']];
+  $('bigStats').innerHTML=big.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  const set=new Set(st.days);const t=today();const cells=[];for(let i=27;i>=0;i--){const d=addDays(t,-i);cells.push(`<i class="${set.has(d)?'on':''}${d===t?' today':''}" title="${d}"></i>`)}
+  $('cal').innerHTML=cells.join('');
+  const gc=Object.entries(st.genreCount||{}).sort((a,b)=>b[1]-a[1]);const mx=gc[0]?.[1]||1;
+  $('genreBars').innerHTML=gc.length?gc.map(([g,n])=>`<div class="bar"><b>${esc(g)}</b><span><i style="width:${n/mx*100}%"></i></span><em>${n}本</em></div>`).join(''):'<p class="empty">まだ記録がないよ。</p>';
+}
+$('bkCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(localStorage.getItem(KEY)||'{}');$('bkNote').textContent='コピーしたよ。メモアプリなどに貼っておいてね。'}
+  catch(e){$('bkBox').classList.remove('hide');$('bkText').value=localStorage.getItem(KEY)||'{}';$('bkNote').textContent='自動でコピーできなかったので、上の文字を全部選んでコピーしてね。'}
+};
+$('bkOpen').onclick=()=>{$('bkBox').classList.toggle('hide');$('bkText').value='';$('bkNote').textContent='コピーしておいた文字を貼って「この内容で戻す」を押してね。今の記録は上書きされるよ。'};
+$('bkRestore').onclick=()=>{
+  try{const v=JSON.parse($('bkText').value);if(!v||!Array.isArray(v.cards))throw 0;for(const k of['interests','days','genreCount','readIds','terms','cards','answers'])if(v[k]!==undefined)st[k]=v[k];save();renderTop();renderStats();$('bkNote').textContent='記録を戻したよ。';$('bkBox').classList.add('hide')}
+  catch(e){$('bkNote').textContent='形式が正しくないみたい。コピーした文字をそのまま貼ってね。'}
+};
+
+/* ---------- 起動 ---------- */
+renderTop();renderNews();loadNews();
+}
+</script>
+</body>
+</html>
