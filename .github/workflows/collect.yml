@@ -28,6 +28,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main # 直前の回が保存した最新のデータから始める
 
       - uses: actions/setup-node@v4
         with:
