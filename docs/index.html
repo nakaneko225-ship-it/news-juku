@@ -210,7 +210,7 @@ nav.tabs button[aria-current=page]{color:var(--acc);font-weight:700}
 <section id="v-art" aria-label="記事"></section>
 
 <section id="v-review" class="hide"><div class="wrap">
-  <div class="ph"><h1>復習</h1><p>読んだニュースの内容を振り返り、理解を定着させよう。</p></div>
+  <div class="ph"><h1>復習</h1><p>読んだ記事の要点、小テスト、用語の順に出るよ。翌日、3日後、1週間後、2週間後、1か月後にくり返す。</p></div>
   <div id="reviewTop"></div>
   <div id="reviewBox"></div>
 </div></section>
@@ -308,15 +308,29 @@ const bump=k=>{const t=today();const l=st.log[t]||(st.log[t]={read:0,rev:0});l[k
 /* ---------- ニュースのデータ ---------- */
 let news=[],updated=0,loadedAt=0,onlySaved=false;const artCache={};
 async function loadNews(){
-  $('newsStatus').innerHTML='';
+  $('newsStatus').innerHTML='';let ok=true;
   try{
     const r=await fetch('data/index.json?t='+Date.now(),{cache:'no-store'});
     if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();news=j.items||[];updated=j.updated||0;loadedAt=Date.now();
-  }catch(e){$('newsStatus').innerHTML='<p class="status">ニュースを読み込めなかったよ。電波を確認して「最新にする」を押してね。</p>'}
-  renderNews();
+  }catch(e){ok=false;$('newsStatus').innerHTML='<p class="status">ニュースを読み込めなかったよ。電波を確認して「最新にする」を押してね。</p>'}
+  renderNews();return ok;
 }
-$('reloadBtn').onclick=loadNews;
+function nextCollect(){
+  const hrs=[1,7,10,13,16,19,22],d=new Date(),h=d.getHours()+d.getMinutes()/60;
+  const n=hrs.find(x=>x>h);return n===undefined?'あしたの1時':n+'時';
+}
+$('reloadBtn').onclick=async()=>{
+  const b=$('reloadBtn');if(b.disabled)return;
+  const before=new Set(news.map(x=>x.id));const prevUpd=updated;
+  b.disabled=true;b.textContent='確認中…';
+  const ok=await loadNews();
+  b.disabled=false;b.textContent='最新にする';
+  if(!ok)return;
+  const added=news.filter(x=>!before.has(x.id)).length;
+  $('newsStatus').innerHTML=`<p class="status">${added?`新しい記事が${added}本届いたよ。`:updated!==prevUpd?'一覧を最新にしたよ。':`今ので最新だよ。次の記事は${nextCollect()}ごろから届く（GitHubが混んでいると数十分遅れることがある）。`}</p>`;
+  setTimeout(()=>{$('newsStatus').innerHTML=''},6000);
+};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-loadedAt>20*60e3)loadNews()});
 
 /* ---------- 画面の切り替え ---------- */
@@ -432,12 +446,20 @@ addEventListener('popstate',()=>closeArticle());
   };
   art.addEventListener('touchend',end);art.addEventListener('touchcancel',end);
 }
+// 読んだ記事の「内容の振り返り」と小テストを、翌日からの復習に入れる
+function addArticleCards(n,d){
+  const id=n.id,base={src:n.title,srcId:id,genre:n.genre,added:today(),level:0,due:addDays(today(),1),tries:0,correct:0};
+  if(!st.cards.some(c=>c.id==='a'+id)&&(d.summary||[]).length)
+    st.cards.push({...base,id:'a'+id,type:'a',title:n.title,summary:(d.summary||[]).map(norm2),impact:norm2(d.impact||''),next:norm2(d.next||'')});
+  for(const q of d.quiz||[]){const cid=hash(id+q.q);if(!st.cards.some(c=>c.id===cid))st.cards.push({...base,id:cid,type:'q',q:q.q,choices:q.choices,answer:q.answer,explain:q.explain})}
+}
+const norm2=s=>String(s||'').replace(/[〔〕]/g,'');
 function withTerms(text){
   return esc(text).replace(/〔([^〕]{1,40})〕/g,(m,t)=>`<button class="term" data-term="${t}">${t}</button>`);
 }
 function renderArticle(){
   const{news:n,data:d}=cur;const id=n.id;
-  if(!isRead(id)){st.readIds.push(id);bump('read');st.genreCount[n.genre]=(st.genreCount[n.genre]||0)+1;save();renderTop()}
+  if(!isRead(id)){st.readIds.push(id);bump('read');st.genreCount[n.genre]=(st.genreCount[n.genre]||0)+1;addArticleCards(n,d);save();renderTop()}
   const url=safeUrl(d.url||n.url);
   $('artBody').innerHTML=`
   <div class="row" style="justify-content:space-between">${level(n.level)}<button class="bm" data-bm="${esc(id)}" aria-pressed="${!!st.bm[id]}" aria-label="記事を保存">${BM}</button></div>
@@ -489,7 +511,9 @@ function renderQuiz(){
     const b=e.target.closest('.ch');if(!b||b.disabled)return;const i=+b.dataset.i,j=+b.dataset.j;if(ans[i]!==null)return;
     ans[i]=j;st.answers[id]=ans;draw();
     const q=qs[i];const cid=hash(id+q.q);
-    if(!st.cards.some(c=>c.id===cid))st.cards.push({id:cid,type:'q',q:q.q,choices:q.choices,answer:q.answer,explain:q.explain,src:cur.news.title,srcId:id,genre:cur.news.genre,added:today(),level:0,due:addDays(today(),1),tries:1,correct:j===q.answer?1:0});
+    const ex=st.cards.find(c=>c.id===cid);
+    if(!ex)st.cards.push({id:cid,type:'q',q:q.q,choices:q.choices,answer:q.answer,explain:q.explain,src:cur.news.title,srcId:id,genre:cur.news.genre,added:today(),level:0,due:addDays(today(),1),tries:1,correct:j===q.answer?1:0});
+    else if(!ex.tries){ex.tries=1;ex.correct=j===q.answer?1:0}
     const ids=Object.keys(st.answers);if(ids.length>300)for(const k of ids.slice(0,ids.length-300))delete st.answers[k];
     save();renderTop();
   };
@@ -546,7 +570,7 @@ function renderReviewTop(){
 function renderReview(reset,start){
   const box=$('reviewBox');
   if(reset&&!start){$('reviewTop').classList.remove('hide');box.innerHTML='';renderReviewTop();return}
-  if(reset){rq=shuffle(dueCards());ri=0;rDone=0;rOk=0}
+  if(reset){const o={a:0,q:1,t:2};rq=shuffle(dueCards()).sort((x,y)=>(o[x.type]??3)-(o[y.type]??3));ri=0;rDone=0;rOk=0}
   if(ri>=rq.length){renderTop();box.innerHTML=`<div class="card"><div class="kind">おつかれさま</div><h3>${rDone}問中 ${rOk}問 覚えてた</h3><p>まちがえたものは明日もう一度出るよ。</p></div><button class="btn ghost" id="toTop">復習の画面にもどる</button>`;$('toTop').onclick=()=>renderReview(true);return}
   const c=rq[ri];const pct=Math.round(ri/rq.length*100);
   const head=`<div class="prog" aria-label="進み具合"><i style="width:${pct}%"></i></div><p class="note">${ri+1} / ${rq.length}</p>`;
@@ -559,6 +583,13 @@ function renderReview(reset,start){
       grade(c,ok);rDone++;if(ok)rOk++;
       $('rnext').onclick=()=>{ri++;renderReview()};$('rnext').focus();
     });
+  }else if(c.type==='a'){
+    box.innerHTML=head+`<div class="card"><div class="kind">記事の振り返り・${esc(c.genre||'')}</div><h3 style="font-size:20px">${esc(c.title)}</h3><p class="note">どんな出来事だったか、要点を思い出してから見てね</p><div id="rex"><button class="btn" id="flip" style="width:100%">要点を見る</button></div></div>`;
+    $('flip').onclick=()=>{
+      $('rex').innerHTML=`<div class="sum" style="margin:8px 0"><h3>3行でいうと</h3><ol>${c.summary.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>${c.impact?`<p style="font-size:15px"><b style="color:var(--acc)">自分にどう関係する？</b><br>${esc(c.impact)}</p>`:''}${c.next?`<p style="font-size:15px"><b style="color:var(--acc)">次に注目</b><br>${esc(c.next)}</p>`:''}<div class="row"><button class="btn ghost" id="ng" style="flex:1">思い出せなかった</button><button class="btn" id="ok" style="flex:1">覚えてた</button></div>`;
+      const go=ok=>{grade(c,ok);rDone++;if(ok)rOk++;ri++;renderReview()};
+      $('ok').onclick=()=>go(true);$('ng').onclick=()=>go(false);
+    };
   }else{
     box.innerHTML=head+`<div class="card"><div class="kind">用語</div><h3>${esc(c.term)}</h3><p class="note">意味を思い出してから、めくってね</p><div id="rex"><button class="btn" id="flip" style="width:100%">意味を見る</button></div><p class="note">出典: ${esc(c.src)}</p></div>`;
     $('flip').onclick=()=>{

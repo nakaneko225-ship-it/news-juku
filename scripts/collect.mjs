@@ -242,10 +242,14 @@ export async function main() {
   for (const [k, t] of Object.entries(seen)) if (now - t > 3 * KEEP_MS) delete seen[k];
   log(`古い記事を${removed}本削除`);
 
+  // 予備の定期実行：直前の回で集めていれば今回は集めない
+  const skip = env.RUN_EVENT === 'schedule' && index.updated && now - index.updated < 100 * 60e3;
+  if (skip) log('直前の回で集めたばかりなので、今回は新しい記事を集めない（古い記事の削除だけ）');
+
   const hasKey = PROVIDER === 'mock' || (PROVIDER === 'gemini' ? !!env.GEMINI_API_KEY : !!(env.OPENAI_API_KEY && env.OPENAI_BASE_URL && env.OPENAI_MODEL));
   let added = 0, failed = 0, quota = false;
   if (!hasKey) log('AIのキーが未設定なので、記事の収集はスキップ（古い記事の削除だけ行う）');
-  else {
+  else if (!skip) {
     // 2. RSSから新しい記事を選ぶ
     const titles = new Set(keep.map(x => x.origTitle));
     const queue = [];
@@ -289,7 +293,7 @@ export async function main() {
   const uniq = new Map(); for (const x of keep) if (!uniq.has(x.id)) uniq.set(x.id, x);
   keep.length = 0; keep.push(...uniq.values());
   keep.sort((a, b) => b.collectedAt - a.collectedAt || String(b.date).localeCompare(String(a.date)));
-  await writeJSON(path.join(DATA, 'index.json'), { updated: now, items: keep });
+  await writeJSON(path.join(DATA, 'index.json'), { updated: skip ? index.updated : now, items: keep });
   await writeJSON(path.join(DATA, 'seen.json'), seen);
   for (const k of Object.keys(fails)) if (seen[k]) delete fails[k];
   await writeJSON(path.join(DATA, 'fails.json'), fails);

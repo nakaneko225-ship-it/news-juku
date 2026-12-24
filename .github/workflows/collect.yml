@@ -3,8 +3,8 @@ name: ニュースを集める
 on:
   schedule:
     # 日本時間 7,10,13,16,19,22,1時 の7分ごろ（GitHubの時刻はUTCなので9時間引いた値）
-    # GitHubが混んでいると数十分遅れることがある
-    - cron: '7 22,1,4,7,10,13,16 * * *'
+    # GitHubが混んでいると遅れたり抜けたりするので、40分後にも予備で動かす（直前に集めていれば何もしない）
+    - cron: '7,47 22,1,4,7,10,13,16 * * *'
   workflow_dispatch: # 手動でも動かせる
   push:
     branches: [main]
@@ -36,6 +36,7 @@ jobs:
       - name: ニュースを集めて解説を作る
         run: node scripts/collect.mjs
         env:
+          RUN_EVENT: ${{ github.event_name }}
           AI_PROVIDER: ${{ vars.AI_PROVIDER }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
