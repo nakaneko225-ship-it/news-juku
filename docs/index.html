@@ -397,7 +397,7 @@ $('newsList').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&
 let cur=null;
 async function openArticle(id){
   const n=news.find(x=>x.id===id)||st.bm[id]?.meta;if(!n)return;
-  art.innerHTML=`<div class="wrap artin"><span class="hint">右にスワイプで戻る →</span><button class="back" id="backBtn">← 一覧にもどる</button><div class="art"><div class="meta"><span class="tag">${esc(n.genre)}</span><span>${esc(n.source)}</span><span>${esc(hm(n.collectedAt))}</span></div><h2>${esc(n.title)}</h2><div id="artBody"><div class="status"><span class="spin"></span><span>読み込み中…</span></div></div></div></div>`;
+  art.innerHTML=`<div class="wrap artin"><button class="back" id="backBtn">← 一覧にもどる</button><div class="art"><div class="meta"><span class="tag">${esc(n.genre)}</span><span>${esc(n.source)}</span><span>${esc(hm(n.collectedAt))}</span></div><h2>${esc(n.title)}</h2><div id="artBody"><div class="status"><span class="spin"></span><span>読み込み中…</span></div></div></div></div>`;
   art.scrollTop=0;art.style.transform='';art.classList.add('open');document.body.style.overflow='hidden';
   history.pushState({art:id},'');
   $('backBtn').onclick=goBack;

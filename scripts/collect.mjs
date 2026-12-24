@@ -63,7 +63,7 @@ async function articleText(link) {
     const og = (html.match(/<meta[^>]+property="og:description"[^>]+content="([^"]*)"/i) || [])[1] || '';
     const scope = (html.match(/<article[\s\S]*?<\/article>/i) || [html])[0];
     const paras = [...scope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map(m => strip(m[1])).filter(t => t.length > 25);
-    return (decode(og) + '\n' + paras.join('\n')).slice(0, 3500).trim();
+    return (decode(og) + '\n' + paras.join('\n')).slice(0, 5000).trim();
   } catch (e) { return ''; }
 }
 
@@ -148,23 +148,27 @@ function parseJSON(t) {
 function promptFor(it, genre, text) {
   return `あなたは、ニュースを読む習慣をつけたい大学生のための解説者です。下の記事情報だけを根拠に、日本語で解説を作ってください。
 記事の文章をそのまま書き写さず、自分の言葉で書いてください。記事情報から読み取れないことは書かないか、「〜とみられる」など推測とわかる書き方にしてください。
+要約しすぎないでください。記事にある具体的な事実（誰が、何を、いつ、どこで、数字や金額、発言の中身、今後の予定）はできるだけ残して、詳しく書いてください。
+記事に出てくる専門用語・制度名・法律名・組織名などの難しい言葉は、やさしい言葉に言い換えずにそのまま本文に入れてください。読者は解説をタップして意味を学びます。
 
 ジャンル: ${genre}
 見出し: ${it.title}
 配信元: ${sourceName(it.link)}
 記事情報:
-${(text || it.desc || '（本文を取得できなかった）').slice(0, 3500)}
+${(text || it.desc || '（本文を取得できなかった）').slice(0, 5000)}
 
 次の形のJSONだけを返してください:
 {"gist":"何が起きたかを1文で（60字以内）",
 "level":"やさしい|ふつう|むずかしい",
-"summary":["要点1（40字以内）","要点2","要点3"],
-"body":"解説本文（400〜600字、段落は\\nで区切る）。①背景 ②何が起きたか ③なぜ重要か の順。ニュースに慣れていない人がつまずきそうな用語を5〜8語、〔用語〕のように〔〕で囲む（同じ語は最初の1回だけ）。",
-"terms":[{"term":"〔〕で囲んだ語と完全に同じ表記","yomi":"ひらがなの読み","explain":"中学生にもわかる説明（90字以内）。この記事での意味にも触れる"}],
+"summary":["要点1（60字以内）","要点2","要点3","要点4（必要なら）"],
+"body":"解説本文（700〜1000字、段落は\\nで区切る）。①何が起きたか（具体的な事実を詳しく） ②背景・経緯 ③なぜ重要か・今後どうなるか の順。難しい用語は〔用語〕のように〔〕で囲む（同じ語は最初の1回だけ）。",
+"terms":[{"term":"〔〕で囲んだ語と完全に同じ表記（〔〕は付けない）","yomi":"ひらがなの読み","explain":"中学生にもわかる説明（100字以内）。この記事での意味にも触れる"}],
 "impact":"自分の生活や、将来の仕事（エンタメ・コンテンツ業界など）にどう関係しうるか（1〜2文）",
 "views":[{"side":"立場の名前","text":"その立場の主張（60字以内）"}],
 "quiz":[{"q":"問題文","choices":["正解","誤答","誤答","誤答"],"answer":0,"explain":"解説（70字以内）"}],
 "next":"このテーマで次に注目すべき点（1文）"}
+〔〕で囲むのは、ニュースをふだん読まない大学生が意味を正確に説明できないと思われる言葉だけにしてください（例: 公選法違反、書類送検、特別防衛監察、資本提携、行政指導、基礎的財政収支）。
+誰でも知っている言葉には付けないでください（例: 政府、首相、選挙、会社名・人名・国名・地名、ホンダ、トヨタ、日産自動車、スマートフォン、AI、物価）。難しい言葉が多い記事では10語まで、少ない記事では0〜3語でもかまいません。termsには〔〕で囲んだ語を全部、同じ順番で入れてください。
 viewsは意見が分かれる論点があるときだけ2〜3個、なければ空配列。quizは3問で、記事の内容の理解を問う問題2問と、用語の意味を問う問題1問。誤答はもっともらしいものにする。`;
 }
 
@@ -180,8 +184,8 @@ function clean(d) {
   return {
     gist: S(d.gist, 200), level: S(d.level, 20),
     summary: (d.summary || []).slice(0, 4).map(s => S(s, 200)),
-    body: S(d.body, 3000),
-    terms: (d.terms || []).filter(t => t && t.term).slice(0, 12).map(t => ({ term: S(String(t.term).replace(/[〔〕]/g, '').trim(), 40), yomi: S(t.yomi, 60), explain: S(t.explain, 300) })),
+    body: S(d.body, 4000),
+    terms: (d.terms || []).filter(t => t && t.term).slice(0, 14).map(t => ({ term: S(String(t.term).replace(/[〔〕]/g, '').trim(), 40), yomi: S(t.yomi, 60), explain: S(t.explain, 300) })),
     impact: S(d.impact, 400), views: (d.views || []).slice(0, 3).map(v => ({ side: S(v.side, 40), text: S(v.text, 200) })),
     quiz, next: S(d.next, 300)
   };
