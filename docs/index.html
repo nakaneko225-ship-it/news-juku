@@ -375,7 +375,7 @@ $('chips').addEventListener('click',e=>{
 function cardHTML(n){
   return`<div class="item" role="button" tabindex="0" data-id="${esc(n.id)}">${thumb(n.genre)}<div>
   <div class="meta"><span class="tag">${esc(n.genre)}</span><span>${esc(n.source)}</span><span>${esc(hm(n.collectedAt))}</span>${isRead(n.id)?'<span class="readmark">読んだ</span>':''}</div>
-  <h3>${esc(n.title)}</h3><p>${esc(n.gist)}</p>
+  <h3>${esc(n.title)}</h3><p>${esc(norm2(n.gist))}</p>
   <div class="foot">${level(n.level)}<button class="bm" data-bm="${esc(n.id)}" aria-pressed="${!!st.bm[n.id]}" aria-label="記事を保存">${BM}</button></div></div></div>`;
 }
 function renderNews(){

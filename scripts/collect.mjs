@@ -213,7 +213,7 @@ function clean(d) {
     return { q: S(q.q, 300), choices: ch, answer: ch.indexOf(ans), explain: S(q.explain, 300) };
   }).filter(q => q.answer >= 0 && q.choices.length >= 2);
   return {
-    gist: S(d.gist, 200), level: S(d.level, 20),
+    gist: S(String(d.gist || '').replace(/[〔〕]/g, ''), 200), level: S(d.level, 20),
     summary: (d.summary || []).slice(0, 4).map(s => S(s, 200)),
     body: S(d.body, 4000),
     terms: (d.terms || []).filter(t => t && t.term).slice(0, 14).map(t => ({ term: S(String(t.term).replace(/[〔〕]/g, '').trim(), 40), yomi: S(t.yomi, 60), explain: S(t.explain, 300) })),
