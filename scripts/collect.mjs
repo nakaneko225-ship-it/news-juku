@@ -57,7 +57,7 @@ async function get(url, ms = 15000) {
 }
 
 // 記事ページから本文らしい文章を取り出す（AIに読ませるだけで、保存・公開はしない）
-async function articleText(link) {
+export async function articleText(link) {
   try {
     let html = await get(link);
     // Yahoo!ニュースの「ピックアップ」ページは短いので、リンク先の記事本文を読む
@@ -67,7 +67,19 @@ async function articleText(link) {
     }
     const og = (html.match(/<meta[^>]+property="og:description"[^>]+content="([^"]*)"/i) || [])[1] || '';
     const scope = (html.match(/<article[\s\S]*?<\/article>/i) || [html])[0];
-    const paras = [...scope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map(m => strip(m[1])).filter(t => t.length > 25);
+    let paras = [...scope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map(m => strip(m[1])).filter(t => t.length > 25);
+    // 本文が画面の部品（script内のデータ）に入っているサイト向け：日本語の長い文字列を拾う
+    if (paras.join('').length < 400) {
+      const fromScripts = [];
+      for (const m of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {
+        for (const q of m[1].matchAll(/"((?:[^"\\]|\\.){60,})"/g)) {
+          let t; try { t = JSON.parse('"' + q[1] + '"'); } catch { continue; }
+          t = strip(t);
+          if ((t.match(/[ぁ-んァ-ヶ一-龠]/g) || []).length > t.length * 0.4 && !fromScripts.includes(t)) fromScripts.push(t);
+        }
+      }
+      if (fromScripts.join('').length > paras.join('').length) paras = fromScripts;
+    }
     return (decode(og) + '\n' + paras.join('\n')).slice(0, 5000).trim();
   } catch (e) { return ''; }
 }
