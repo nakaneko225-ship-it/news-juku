@@ -222,6 +222,7 @@ export async function main() {
       cands = cands.filter(c => !c.date || now - c.date < KEEP_MS)
         .map(c => ({ ...c, id: idOf(c.link) }))
         .filter(c => !seen[c.id] && !keepIds.has(c.id) && !titles.has(c.title))
+        .filter(c => !(cfg.exclude || []).some(w => c.title.includes(w)))
         .sort((a, b) => (b.date || 0) - (a.date || 0));
       const picked = []; for (const c of cands) { if (picked.length >= PER_GENRE) break; if (!picked.some(p => p.title === c.title || p.id === c.id) && !queue.some(q => q.id === c.id || q.title === c.title)) picked.push(c); }
       queue.push(...picked.map(c => ({ ...c, genre: g.name })));
