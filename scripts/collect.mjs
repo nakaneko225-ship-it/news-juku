@@ -76,9 +76,9 @@ const sourceName = link => {
 };
 
 // ---------- AI ----------
-let geminiModel = env.GEMINI_MODEL || '';
-async function pickGeminiModel() {
-  if (geminiModel) return geminiModel;
+let geminiModels = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : [];
+async function pickGeminiModels() {
+  if (geminiModels.length) return geminiModels;
   const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY } });
   if (!r.ok) throw new Error('モデル一覧の取得に失敗 HTTP ' + r.status);
   const list = (await r.json()).models || [];
@@ -86,25 +86,39 @@ async function pickGeminiModel() {
   const score = m => { const v = (m.name.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1]; return (parseFloat(v) || 0) * 10 - (/preview|exp/.test(m.name) ? 5 : 0); };
   ok.sort((a, b) => score(b) - score(a));
   if (!ok.length) throw new Error('Flash-Lite のモデルが見つからない');
-  geminiModel = ok[0].name.replace(/^models\//, '');
-  log('使うモデル:', geminiModel);
-  return geminiModel;
+  geminiModels = ok.slice(0, 3).map(m => m.name.replace(/^models\//, ''));
+  log('使うモデル:', geminiModels.join(' → '));
+  return geminiModels;
 }
 
 class QuotaError extends Error {}
+class BusyError extends Error {} // AI側が混んでいる（503など）。次の回にやり直す
+
+async function geminiOnce(model, prompt) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
+  });
+  if (r.status === 429) throw new QuotaError('無料枠の上限（429）');
+  if (r.status >= 500) throw new BusyError('Gemini HTTP ' + r.status);
+  if (!r.ok) throw new Error('Gemini HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  const j = await r.json();
+  return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+}
 
 async function callAI(prompt) {
   if (PROVIDER === 'mock') return JSON.stringify(mockAnswer(prompt));
   if (PROVIDER === 'gemini') {
-    const model = await pickGeminiModel();
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
-    });
-    if (r.status === 429) throw new QuotaError('無料枠の上限（429）');
-    if (!r.ok) throw new Error('Gemini HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
-    const j = await r.json();
-    return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    // 混んでいたら少し待って再挑戦し、だめなら次のモデルに切り替える
+    let last;
+    for (const model of await pickGeminiModels()) {
+      for (const wait of [0, 8000, 20000]) {
+        if (wait) await sleep(wait);
+        try { return await geminiOnce(model, prompt); }
+        catch (e) { if (!(e instanceof BusyError)) throw e; last = e; }
+      }
+    }
+    throw last;
   }
   // OpenAI互換（Groq / Cloudflare / OpenRouter など）
   const r = await fetch(env.OPENAI_BASE_URL.replace(/\/$/, '') + '/chat/completions', {
@@ -112,14 +126,23 @@ async function callAI(prompt) {
     body: JSON.stringify({ model: env.OPENAI_MODEL, temperature: 0.4, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] })
   });
   if (r.status === 429) throw new QuotaError('無料枠の上限（429）');
+  if (r.status >= 500) throw new BusyError('AI HTTP ' + r.status);
   if (!r.ok) throw new Error('AI HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
   return (await r.json()).choices?.[0]?.message?.content || '';
 }
 
 function parseJSON(t) {
-  t = String(t || ''); const m = t.match(/```(?:json)?\s*([\s\S]*?)```/); if (m) t = m[1];
-  const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b < a) throw new Error('JSONなし');
-  return JSON.parse(t.slice(a, b + 1));
+  t = String(t || '').trim(); const m = t.match(/```(?:json)?\s*([\s\S]*?)```/); if (m) t = m[1].trim();
+  try { const v = JSON.parse(t); return Array.isArray(v) ? v[0] : v; } catch {}
+  // 最初の { から、対応する } までを取り出す
+  const a = t.indexOf('{'); if (a < 0) throw new Error('JSONなし');
+  let depth = 0, inStr = false, esc = false;
+  for (let i = a; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}' && --depth === 0) return JSON.parse(t.slice(a, i + 1));
+  }
+  throw new Error('JSONが途中で切れている');
 }
 
 function promptFor(it, genre, text) {
@@ -133,8 +156,7 @@ function promptFor(it, genre, text) {
 ${(text || it.desc || '（本文を取得できなかった）').slice(0, 3500)}
 
 次の形のJSONだけを返してください:
-{"title":"見出し（35字以内、自分の言葉で）",
-"gist":"何が起きたかを1文で（60字以内）",
+{"gist":"何が起きたかを1文で（60字以内）",
 "level":"やさしい|ふつう|むずかしい",
 "summary":["要点1（40字以内）","要点2","要点3"],
 "body":"解説本文（400〜600字、段落は\\nで区切る）。①背景 ②何が起きたか ③なぜ重要か の順。ニュースに慣れていない人がつまずきそうな用語を5〜8語、〔用語〕のように〔〕で囲む（同じ語は最初の1回だけ）。",
@@ -156,7 +178,7 @@ function clean(d) {
     return { q: S(q.q, 300), choices: ch, answer: ch.indexOf(ans), explain: S(q.explain, 300) };
   }).filter(q => q.answer >= 0 && q.choices.length >= 2);
   return {
-    title: S(d.title, 80), gist: S(d.gist, 200), level: S(d.level, 20),
+    gist: S(d.gist, 200), level: S(d.level, 20),
     summary: (d.summary || []).slice(0, 4).map(s => S(s, 200)),
     body: S(d.body, 3000),
     terms: (d.terms || []).filter(t => t && t.term).slice(0, 12).map(t => ({ term: S(t.term, 40), yomi: S(t.yomi, 60), explain: S(t.explain, 300) })),
@@ -175,6 +197,7 @@ export async function main() {
   await fs.mkdir(ART, { recursive: true });
   const index = await readJSON(path.join(DATA, 'index.json'), { items: [] });
   const seen = await readJSON(path.join(DATA, 'seen.json'), {});
+  const fails = await readJSON(path.join(DATA, 'fails.json'), {});
 
   // 1. 24時間たった記事を消す
   const keep = index.items.filter(x => now - x.collectedAt < KEEP_MS);
@@ -200,7 +223,7 @@ export async function main() {
         .map(c => ({ ...c, id: idOf(c.link) }))
         .filter(c => !seen[c.id] && !keepIds.has(c.id) && !titles.has(c.title))
         .sort((a, b) => (b.date || 0) - (a.date || 0));
-      const picked = []; for (const c of cands) { if (picked.length >= PER_GENRE) break; if (!picked.some(p => p.title === c.title)) picked.push(c); }
+      const picked = []; for (const c of cands) { if (picked.length >= PER_GENRE) break; if (!picked.some(p => p.title === c.title || p.id === c.id) && !queue.some(q => q.id === c.id || q.title === c.title)) picked.push(c); }
       queue.push(...picked.map(c => ({ ...c, genre: g.name })));
     }
     // ジャンルが偏らないように順番を混ぜる
@@ -213,21 +236,27 @@ export async function main() {
       try {
         const text = await articleText(it.link);
         const d = clean(parseJSON(await callAI(promptFor(it, it.genre, text))));
-        const meta = { id: it.id, genre: it.genre, title: d.title || it.title, origTitle: it.title, source: sourceName(it.link), url: it.link, date: it.date ? new Date(it.date).toISOString() : null, collectedAt: now, gist: d.gist, level: d.level };
+        const meta = { id: it.id, genre: it.genre, title: it.title, origTitle: it.title, source: sourceName(it.link), url: it.link, date: it.date ? new Date(it.date).toISOString() : null, collectedAt: now, gist: d.gist, level: d.level };
         await writeJSON(path.join(ART, it.id + '.json'), { ...meta, ...d });
         keep.unshift(meta); keepIds.add(it.id); seen[it.id] = now; added++;
         log('作成', it.genre, meta.title);
       } catch (e) {
         if (e instanceof QuotaError) { quota = true; log('AIの無料枠の上限に達したので、今回はここまで'); break; }
-        failed++; seen[it.id] = now; log('失敗', it.title, e.message);
+        failed++; log('失敗', it.title, e.message);
+        // AIが混んでいただけなら次の回にやり直す。それ以外は2回失敗したらあきらめる
+        if (!(e instanceof BusyError)) { fails[it.id] = (fails[it.id] || 0) + 1; if (fails[it.id] >= 2) seen[it.id] = now; }
       }
       await sleep(INTERVAL);
     }
   }
 
+  const uniq = new Map(); for (const x of keep) if (!uniq.has(x.id)) uniq.set(x.id, x);
+  keep.length = 0; keep.push(...uniq.values());
   keep.sort((a, b) => b.collectedAt - a.collectedAt || String(b.date).localeCompare(String(a.date)));
   await writeJSON(path.join(DATA, 'index.json'), { updated: now, items: keep });
   await writeJSON(path.join(DATA, 'seen.json'), seen);
+  for (const k of Object.keys(fails)) if (seen[k]) delete fails[k];
+  await writeJSON(path.join(DATA, 'fails.json'), fails);
   log(`完了: 追加${added}本 / 失敗${failed}本 / 保存中${keep.length}本${quota ? ' / 無料枠の上限で途中終了' : ''}`);
 }
 
