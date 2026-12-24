@@ -181,7 +181,7 @@ function clean(d) {
     gist: S(d.gist, 200), level: S(d.level, 20),
     summary: (d.summary || []).slice(0, 4).map(s => S(s, 200)),
     body: S(d.body, 3000),
-    terms: (d.terms || []).filter(t => t && t.term).slice(0, 12).map(t => ({ term: S(t.term, 40), yomi: S(t.yomi, 60), explain: S(t.explain, 300) })),
+    terms: (d.terms || []).filter(t => t && t.term).slice(0, 12).map(t => ({ term: S(String(t.term).replace(/[〔〕]/g, '').trim(), 40), yomi: S(t.yomi, 60), explain: S(t.explain, 300) })),
     impact: S(d.impact, 400), views: (d.views || []).slice(0, 3).map(v => ({ side: S(v.side, 40), text: S(v.text, 200) })),
     quiz, next: S(d.next, 300)
   };
