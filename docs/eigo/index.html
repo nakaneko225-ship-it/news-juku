@@ -225,6 +225,7 @@ async function fetchToday(force) {
   const d = today(), days = store.get('days', {});
   if (!force && days[d]?.length) return days[d];
   if (DEMO) { seedDemo(); return store.get('days', {})[d]; }
+  if (!force && !MOCK) { const ids = await loadPrepared(d); if (ids) return ids; }
   const cands = [];
   try {
     const r = await gget('/international', { 'show-editors-picks': 'true', 'show-fields': GF, 'page-size': '20' });
@@ -254,6 +255,23 @@ async function fetchToday(force) {
   if (!picked.length) throw new UserErr('記事が見つかりませんでした。少し時間をおいて試してください');
   days[d] = picked; store.set('days', days);
   return picked;
+}
+/* 毎朝の自動準備（GitHub）で作った記事・和訳を読む。Guardianのキーで暗号化してあるので、キーがないと読めない */
+async function loadPrepared(d) {
+  try {
+    const r = await fetch('data/today.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return null;
+    const box = await r.json();
+    if (box.date !== d) return null;
+    const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(settings().gKey.trim()), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(box.salt), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const st = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct))));
+    if (!st.arts?.length) return null;
+    for (const x of st.arts) { const old = getArt(x.id) || {}; saveArt({ ...old, ...x, fetchedAt: st.gen || Date.now(), day: old.day || d }); }
+    const days = store.get('days', {}); days[d] = st.arts.map(x => x.id); store.set('days', days);
+    return days[d];
+  } catch { return null; }
 }
 async function ensureBody(a) {
   if (a.paras?.length && (DEMO || Date.now() - (a.fetchedAt || 0) < DAY)) return a;
