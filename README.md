@@ -30,3 +30,17 @@ GoogleのGemini（無料枠）で要約・用語解説・小テストを作っ�
 - 使うAIのモデル: リポジトリ変数 `GEMINI_MODEL`（未設定なら、使えるFlash-Liteの中で一番新しいものを自動で選ぶ）。
 - 別のAIを使う: 変数 `AI_PROVIDER=openai`、`OPENAI_BASE_URL`、`OPENAI_MODEL`、シークレット `OPENAI_API_KEY`（Groq、Cloudflare、OpenRouterなどOpenAI互換のもの）。
 - 無料枠の上限に達すると、その回はそこで止まり、次の回に続きを作る。
+
+---
+
+# 英語ニュース（別アプリ・`docs/eigo/`）
+
+ニュース塾とは別のアプリ。URL は `https://nakaneko225-ship-it.github.io/news-juku/eigo/`。
+The Guardian の主要記事を1日5本選び、単語タップ（意味・発音・例文・派生語）、段落ごとの和訳、
+記事ごとの小テスト、スワイプ式の単語カード、学習記録で英語を勉強する。
+
+- サーバー側の処理はない。iPhoneのブラウザが Guardian（Content API）と Gemini に直接つなぐ。
+- キー2つ（Guardian の developer key と Gemini のキー）はアプリの「設定」に貼り、iPhoneの中だけに保存される。このリポジトリには置かない。
+- Guardian の記事本文はリポジトリに保存しない。iPhoneに24時間だけ置き、過ぎたら消して、開くときに取り直す。
+- 記録・単語カードはiPhoneのブラウザ内（`eg.` で始まる保存名。ニュース塾の記録とは混ざらない）。
+- `?demo=1` を付けて開くと、キーなしでサンプル記事のデモが動く。
