@@ -81,3 +81,13 @@ jobs:
           path: docs
       - id: deploy
         uses: actions/deploy-pages@v4
+
+      - name: 新着をiPhoneに通知（失敗してもニュースには影響しない）
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          if [ -z "$PUSH_CONFIG" ] || [ ! -f /tmp/news-notify.json ]; then echo "今回は通知なし"; exit 0; fi
+          npm install --silent --no-audit --no-fund --prefix /tmp/wp web-push@3.6.7
+          WEBPUSH_DIR=/tmp/wp/node_modules node scripts/notify.mjs
+        env:
+          PUSH_CONFIG: ${{ secrets.PUSH_CONFIG }}

@@ -247,7 +247,7 @@ export async function main() {
   if (skip) log('直前の回で集めたばかりなので、今回は新しい記事を集めない（古い記事の削除だけ）');
 
   const hasKey = PROVIDER === 'mock' || (PROVIDER === 'gemini' ? !!env.GEMINI_API_KEY : !!(env.OPENAI_API_KEY && env.OPENAI_BASE_URL && env.OPENAI_MODEL));
-  let added = 0, failed = 0, quota = false;
+  let added = 0, failed = 0, quota = false; const addedMetas = [];
   if (!hasKey) log('AIのキーが未設定なので、記事の収集はスキップ（古い記事の削除だけ行う）');
   else if (!skip) {
     // 2. RSSから新しい記事を選ぶ
@@ -278,7 +278,7 @@ export async function main() {
         const d = clean(parseJSON(await callAI(promptFor(it, it.genre, text))));
         const meta = { id: it.id, genre: it.genre, title: it.title, origTitle: it.title, source: sourceName(it.link), url: it.link, date: it.date ? new Date(it.date).toISOString() : null, collectedAt: now, gist: d.gist, level: d.level };
         await writeJSON(path.join(ART, it.id + '.json'), { ...meta, ...d });
-        keep.unshift(meta); keepIds.add(it.id); seen[it.id] = now; added++;
+        keep.unshift(meta); keepIds.add(it.id); seen[it.id] = now; added++; addedMetas.push(meta);
         log('作成', it.genre, meta.title);
       } catch (e) {
         if (e instanceof QuotaError) { quota = true; log('AIの無料枠の上限に達したので、今回はここまで'); break; }
@@ -297,6 +297,10 @@ export async function main() {
   await writeJSON(path.join(DATA, 'seen.json'), seen);
   for (const k of Object.keys(fails)) if (seen[k]) delete fails[k];
   await writeJSON(path.join(DATA, 'fails.json'), fails);
+  // 新着を通知する材料を書き出す（深夜0〜7時は鳴らさない）
+  const jstHour = (new Date(now).getUTCHours() + 9) % 24;
+  if (added > 0 && jstHour >= 7) await fs.writeFile(env.NOTIFY_FILE || '/tmp/news-notify.json', JSON.stringify({ added, items: addedMetas.map(m => ({ genre: m.genre, title: m.title })) }));
+  else if (added > 0) log('深夜なので通知はしない');
   log(`完了: 追加${added}本 / 失敗${failed}本 / 保存中${keep.length}本${quota ? ' / 無料枠の上限で途中終了' : ''}`);
 }
 

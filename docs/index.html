@@ -257,6 +257,22 @@ nav.tabs button[aria-current=page]{color:var(--acc);font-weight:700}
   </div>
   <div class="tiles" id="tiles"></div>
   <div class="panel">
+    <h3 style="font-size:16px">新着の通知</h3>
+    <p class="note" id="pushNote">新しいニュースが届いたら、本数と主な見出しを通知するよ（深夜0〜7時は鳴らさない）。</p>
+    <div class="row"><button class="btn" id="pushOn">通知をオンにする</button><button class="btn ghost hide" id="pushTest">試しに鳴らす</button></div>
+    <div id="pushBox" class="hide" style="margin-top:10px">
+      <p class="note" style="margin:0 0 6px">最後にもう1つだけ。下の文字をGitHubに登録すると、次にニュースが届いたときから通知が来るよ。</p>
+      <ol class="note" style="padding-left:20px;margin:0 0 8px;line-height:1.7">
+        <li>「この文字をコピー」を押す</li>
+        <li>GitHubのnews-jukuを開いて、Settings → Secrets and variables → Actions → New repository secret</li>
+        <li>Nameに <b>PUSH_CONFIG</b>、Secretにコピーした文字を貼って Add secret</li>
+      </ol>
+      <textarea id="pushText" rows="3" class="field" readonly aria-label="通知の登録用の文字"></textarea>
+      <button class="btn ghost" id="pushCopy" style="margin-top:8px">この文字をコピー</button>
+      <p class="note">この文字は通知用の鍵だから、GitHubのシークレット以外には貼らないでね。</p>
+    </div>
+  </div>
+  <div class="panel">
     <h3 style="font-size:16px">記録のバックアップ</h3>
     <p class="note">記録はこのiPhoneの中だけに保存されているよ。機種変更のときや念のために、コピーしてメモなどに貼っておける。</p>
     <div class="row"><button class="btn ghost" id="bkCopy">記録をコピー</button><button class="btn ghost" id="bkOpen">記録を戻す</button></div>
@@ -722,6 +738,53 @@ $('bkRestore').onclick=()=>{
   try{const v=JSON.parse($('bkText').value);if(!v||!Array.isArray(v.cards))throw 0;for(const k of['interests','days','genreCount','readIds','terms','cards','answers','bm','log','secs','rlog'])if(v[k]!==undefined)st[k]=v[k];save();renderTop();renderStats();$('bkNote').textContent='記録を戻したよ。';$('bkBox').classList.add('hide')}
   catch(e){$('bkNote').textContent='形式が正しくないみたい。コピーした文字をそのまま貼ってね。'}
 };
+
+/* ---------- 新着の通知 ---------- */
+const PUSH_KEY='nj2:push';
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const standalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+// 通知の鍵はこのiPhoneの中で作る（外には出さず、GitHubのシークレットにだけ貼る）
+async function vapidKeys(){
+  let v=null;try{v=JSON.parse(localStorage.getItem(PUSH_KEY))}catch(e){}
+  if(v&&v.pub&&v.priv)return v;
+  const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const jwk=await crypto.subtle.exportKey('jwk',k.privateKey),raw=await crypto.subtle.exportKey('raw',k.publicKey);
+  v={pub:b64u(raw),priv:jwk.d};localStorage.setItem(PUSH_KEY,JSON.stringify(v));return v;
+}
+$('pushOn').onclick=async()=>{
+  const note=t=>$('pushNote').textContent=t;
+  if(!pushOK()){note(standalone()?'このiPhoneでは通知が使えないみたい。iOSを16.4以上にすると使えるよ。':'通知は、ホーム画面に追加したニュース塾から開いたときだけ使えるよ。ホーム画面のアイコンから開いてもう一度押してね。');return}
+  let perm;try{perm=await Notification.requestPermission()}catch(e){perm='denied'}
+  if(perm!=='granted'){note('通知が許可されなかったよ。iPhoneの「設定」→「通知」→「ニュース塾」でオンにできる。');return}
+  $('pushOn').disabled=true;note('準備中…');
+  try{
+    const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+    const v=await vapidKeys();
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(v.pub)});
+    $('pushText').value=JSON.stringify({v:1,sub:sub.toJSON(),pub:v.pub,priv:v.priv,genres:st.interests});
+    $('pushBox').classList.remove('hide');$('pushTest').classList.remove('hide');
+    note('通知の許可はできたよ。下の手順でGitHubに登録すると完成。');
+  }catch(e){note('通知の準備に失敗したよ。少し待ってからもう一度押してみて。（'+(e.message||e)+'）')}
+  $('pushOn').disabled=false;
+};
+$('pushCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('pushText').value);$('pushCopy').textContent='コピーしたよ'}
+  catch(e){$('pushText').select();$('pushCopy').textContent='上の文字を全部選んでコピーしてね'}
+  setTimeout(()=>$('pushCopy').textContent='この文字をコピー',3000);
+};
+$('pushTest').onclick=async()=>{
+  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('ニュース塾 新着12本',{body:'・通知はこんなふうに届くよ\n・見出しが2〜3本入る',icon:'icon-180.png',tag:'test'})}
+  catch(e){$('pushNote').textContent='試しの通知を出せなかったよ。'}
+};
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(async reg=>{
+    if(window.Notification&&Notification.permission==='granted'&&await reg.pushManager?.getSubscription()){$('pushOn').textContent='登録の文字をもう一度出す';$('pushTest').classList.remove('hide');$('pushNote').textContent='通知はオンになっているよ。GitHubへの登録がまだなら、下のボタンで文字を出してね。'}
+  }).catch(()=>{});
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='news-updated')loadNews()});
+}
 
 /* ---------- 起動 ---------- */
 if(history.state&&history.state.art)history.replaceState(null,'');
