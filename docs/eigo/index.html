@@ -146,6 +146,24 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .tile b{display:block;font-size:26px;font-weight:800;margin-top:6px;line-height:1.2}
 .tile b small{font-size:14px;margin-left:1px}
 .tile span{font-size:12px;color:var(--sub)}
+.ac-in{display:flex;gap:12px;align-items:flex-start}.ac-t{flex:1}
+.thumb{width:84px;height:84px;border-radius:10px;object-fit:cover;flex:none;margin-top:4px;background:var(--soft)}
+.acard.hero{position:relative;overflow:hidden}
+.acard.hero.pic{padding-top:132px}
+.acard.hero .hbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.acard.hero .hov{position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(13,26,58,.15) 0%,rgba(13,26,58,.78) 42%,rgba(13,26,58,.96) 100%)}
+.acard.hero>*:not(.hbg):not(.hov){position:relative;z-index:1}
+.badges{align-items:center}
+.bmk{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:34px;height:30px;font-size:19px;color:var(--sub);border-radius:8px;-webkit-tap-highlight-color:transparent}
+.acard.hero .bmk{color:#fff}
+.bmk.on,.bmb.on{color:var(--acc)}.acard.hero .bmk.on{color:#fff}
+.bmk.on .ic,.bmb.on .ic{fill:currentColor}
+.bmb{display:inline-flex;align-items:center;gap:5px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin:4px 0 0}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 0;font-weight:700;font-size:14px;color:var(--sub)}
+.seg button.on{background:var(--acc);color:var(--accInk)}
+.bars{justify-content:center}.bars div{max-width:48px}
+.bars.many{gap:2px}.bars.many div{font-size:9px}
 .welcome{text-align:center;padding:10px 0 14px;border-bottom:1px solid var(--line);margin-bottom:12px}
 .welcome .logo{width:44px;height:38px}.welcome .bn{font-size:30px}
 .welcome p{margin:8px 0 0;color:var(--sub);font-size:14px;letter-spacing:.08em}
@@ -156,7 +174,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .bars{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
 .bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--sub)}
 .bars i{display:block;width:100%;background:color-mix(in srgb,var(--acc2) 45%,var(--card));border-radius:4px 4px 0 0;min-height:2px}
-.bars div:last-child i{background:var(--acc)}
+.bars i.now{background:var(--acc)}
 .bars i.zero{background:var(--line)}
 ol.steps{padding-left:20px;margin:6px 0}
 ol.steps li{margin:6px 0}
@@ -223,7 +241,7 @@ const spk = (t, small) => `<button class="spk${small ? ' s' : ''}" data-say="${e
 
 /* ========== Guardian ========== */
 const G = 'https://content.guardianapis.com';
-const GF = 'headline,trailText,byline,wordcount,body';
+const GF = 'headline,trailText,byline,wordcount,body,thumbnail';
 const SKIP_SEC = new Set(['commentisfree', 'crosswords', 'info', 'membership', 'theguardian', 'help', 'about', 'games']);
 async function gget(path, params) {
   const key = settings().gKey;
@@ -278,7 +296,7 @@ async function fetchToday(force) {
       if (paras.length < 3) continue;
       seen.add(c.id); per[c.sectionId] = (per[c.sectionId] || 0) + 1; picked.push(c.id);
       const old = getArt(c.id) || {};
-      saveArt({ ...old, id: c.id, title: f.headline || c.webTitle, sec: c.sectionId, secName: c.sectionName, url: c.webUrl, by: f.byline || '', date: c.webPublicationDate, wc: wc || paras.join(' ').split(/\s+/).length, trail: strip(f.trailText), paras, fetchedAt: Date.now(), day: old.day || d });
+      saveArt({ ...old, id: c.id, title: f.headline || c.webTitle, sec: c.sectionId, secName: c.sectionName, url: c.webUrl, by: f.byline || '', date: c.webPublicationDate, wc: wc || paras.join(' ').split(/\s+/).length, trail: strip(f.trailText), thumb: f.thumbnail || '', paras, fetchedAt: Date.now(), day: old.day || d });
     }
   };
   pick(false); if (picked.length < 5) pick(true);
@@ -311,7 +329,8 @@ async function ensureBody(a) {
 }
 function prune() {
   const days = store.get('days', {}), cut = dayAdd(today(), -14);
-  for (const d of Object.keys(days)) if (d < cut) { for (const id of days[d]) store.del(akey(id)); delete days[d]; }
+  const bm = store.get('bm', {});
+  for (const d of Object.keys(days)) if (d < cut) { for (const id of days[d]) if (!bm[id]) store.del(akey(id)); delete days[d]; }
   store.set('days', days);
   if (DEMO) return;
   for (const k of store.keys()) if (k.startsWith('a.')) {
@@ -503,6 +522,7 @@ const IC = {
   clock: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   doc: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>',
   bars: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-6M12 20V9M18 20V4" stroke-width="3.2"/></svg>',
+  bm: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>',
   book: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4.5h6a3.5 3.5 0 0 1 3.5 3.5v12a2.8 2.8 0 0 0-2.8-2.8H2.5z"/><path d="M21.5 4.5h-6A3.5 3.5 0 0 0 12 8v12a2.8 2.8 0 0 1 2.8-2.8h6.7z"/></svg>'
 };
 const BRAND_HTML = $('#ttl').innerHTML;
@@ -541,13 +561,15 @@ async function showHome(id, force) {
   view.innerHTML = `${due ? `<a class="duebar" href="#/cards"><span>🃏 今日の単語カード <b>${due}語</b></span><span>復習する ›</span></a>` : ''}
   <div class="row" style="justify-content:space-between;margin-top:6px"><div class="h2" style="margin:8px 0">${IC.cal}${jpDate(today())}のニュース</div><button class="btn small ghost" id="swap">入れ替える</button></div>
   <div id="bgline" class="note" style="margin:-2px 0 4px"></div>
-  <div id="list"><div class="status"><div class="spin"></div>記事を集めています…</div></div><div id="old"></div>`;
+  <div id="list"><div class="status"><div class="spin"></div>記事を集めています…</div></div><div id="bml"></div><div id="old"></div>`;
+  renderBm();
   $('#swap').onclick = () => { if (confirm('まだ読んでいない記事を新しい記事に入れ替えますか？')) showHome(routeId, true); };
   try {
     const ids = await fetchToday(force);
     if (!live(id)) return;
     homeIds = ids;
     $('#list').innerHTML = ids.map(i => getArt(i)).filter(Boolean).map(artCard).join('');
+    fillThumbs(ids).then(n => { if (n && live(id)) bgNotify(); });
     const noJa = ids.map(getArt).filter(a => a && !a.titleJa);
     if (noJa.length) aiTitles(noJa).then(t => { noJa.forEach((a, i) => { const cur = getArt(a.id); if (cur && t[i]) { cur.titleJa = t[i]; saveArt(cur); } }); bgNotify(); }).catch(() => {}).finally(() => bgPlan(ids));
     else bgPlan(ids);
@@ -562,8 +584,43 @@ async function showHome(id, force) {
 }
 function artCard(a, i) {
   const min = Math.max(1, Math.round(a.wc / 150));
-  return `<a class="acard${i === 0 ? ' hero' : ''}" href="#/a/${encodeURIComponent(a.id)}"><div class="sec">${esc(a.secName || a.sec)}</div><h3>${esc(a.title)}</h3>${a.titleJa ? `<div class="tja">${esc(a.titleJa)}</div>` : ''}<p>${esc(a.trail)}</p>
-  <div class="badges"><span class="mt">${IC.clock}約${min}分</span><span class="mt">${IC.doc}${a.wc}語</span>${a.tr && a.study ? '<span class="badge">和訳・テスト準備OK</span>' : ''}${a.readAt ? '<span class="badge ok">読んだ ✓</span>' : ''}${a.quiz ? `<span class="badge ok">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}</div></a>`;
+  const img = okImg(a.thumb), hero = i === 0;
+  return `<a class="acard${hero ? ' hero' : ''}${hero && img ? ' pic' : ''}" href="#/a/${encodeURIComponent(a.id)}">${hero && img ? `<img class="hbg" src="${esc(img)}" alt="" loading="lazy"><div class="hov"></div>` : ''}<div class="ac-in"><div class="ac-t"><div class="sec">${esc(a.secName || a.sec)}</div><h3>${esc(a.title)}</h3>${a.titleJa ? `<div class="tja">${esc(a.titleJa)}</div>` : ''}<p>${esc(a.trail)}</p></div>${!hero && img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : ''}</div>
+  <div class="badges"><span class="mt">${IC.clock}約${min}分</span><span class="mt">${IC.doc}${a.wc}語</span>${a.tr && a.study ? '<span class="badge">和訳・テスト準備OK</span>' : ''}${a.readAt ? '<span class="badge ok">読んだ ✓</span>' : ''}${a.quiz ? `<span class="badge ok">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}${bmBtn(a.id)}</div></a>`;
+}
+/* ========== 写真（Guardianの記事のメイン写真） ========== */
+const okImg = u => typeof u === 'string' && (/^https:\/\/[^\s"'<>]+$/i.test(u) || (MOCK && u.startsWith('data:image/'))) ? u : '';
+async function fillThumbs(ids) {
+  if (DEMO) return 0;
+  const miss = ids.map(getArt).filter(a => a && a.thumb === undefined);
+  if (!miss.length) return 0;
+  try {
+    const r = await gget('/search', { ids: miss.map(a => a.id).join(','), 'show-fields': 'thumbnail', 'page-size': String(miss.length) });
+    const m = Object.fromEntries((r.results || []).map(x => [x.id, x.fields?.thumbnail || '']));
+    for (const a of miss) { const cur = getArt(a.id); if (cur) { cur.thumb = m[a.id] || ''; saveArt(cur); } }
+    return miss.length;
+  } catch { return 0; }
+}
+/* ========== ブックマーク ========== */
+const isBm = id => !!store.get('bm', {})[id];
+const bmBtn = id => `<span class="bmk${isBm(id) ? ' on' : ''}" role="button" data-bm="${esc(id)}" aria-label="ブックマーク">${IC.bm}</span>`;
+function toggleBm(id) {
+  const bm = store.get('bm', {});
+  if (bm[id]) { delete bm[id]; toast('ブックマークを外しました'); }
+  else {
+    const a = getArt(id); if (!a) return;
+    const { paras, tr, study, gloss, ...meta } = a;
+    bm[id] = { ...meta, at: Date.now() }; toast('ブックマークしました');
+  }
+  store.set('bm', bm);
+  document.querySelectorAll('[data-bm]').forEach(el => { if (el.dataset.bm === id) el.classList.toggle('on', !!bm[id]); });
+  renderBm();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-bm]'); if (b) { e.preventDefault(); e.stopPropagation(); toggleBm(b.dataset.bm); } }, true);
+function renderBm() {
+  const el = $('#bml'); if (!el) return;
+  const list = Object.values(store.get('bm', {})).sort((x, y) => (y.at || 0) - (x.at || 0));
+  el.innerHTML = list.length ? `<div class="h2">${IC.bm}ブックマーク（${list.length}）</div><div class="old">${list.map(a => `<a href="#/a/${encodeURIComponent(a.id)}">${esc(a.titleJa || a.title)} <span class="note">${a.date ? jpDate(today(Date.parse(a.date))) : ''}</span></a>`).join('')}</div>` : '';
 }
 function showWelcome() {
   view.innerHTML = `<div class="panel"><div class="welcome">${BRAND_HTML}<p>ニュースで、使える英語力をつくる</p></div>
@@ -610,6 +667,7 @@ function sentenceAt(t, i) {
 async function showArticle(aid, id) {
   setTab('home'); setHead('記事', '#/');
   let a = getArt(aid);
+  if (!a && store.get('bm', {})[aid]) { a = { ...store.get('bm', {})[aid] }; delete a.at; saveArt(a); }
   if (!a) { view.innerHTML = errBox(new UserErr('この記事は端末から消えています。ホームに戻ってください')); return; }
   view.innerHTML = `<div class="status"><div class="spin"></div>記事を読み込んでいます…</div>`;
   try { a = await ensureBody(a); } catch (e) { if (!live(id)) return; view.innerHTML = errBox(e, 'retry'); $('#retry').onclick = () => showArticle(aid, routeId); return; }
@@ -617,7 +675,7 @@ async function showArticle(aid, id) {
   const d = new Date(a.date);
   view.innerHTML = `<div class="meta"><span class="secp">${esc(a.secName || a.sec)}</span>　${isNaN(d) ? '' : d.toLocaleDateString('ja-JP')}</div>
   <h2 class="headline">${esc(a.title)}</h2><div class="by">${[a.by, 'The Guardian', a.wc ? '約' + Math.max(1, Math.round(a.wc / 150)) + '分' : '', a.wc ? a.wc + '語' : ''].filter(Boolean).map(esc).join('<span>・</span>')}</div>
-  <div class="tools"><button class="btn small ghost" id="allTr">和訳をすべて表示</button><span class="prep" id="prep"></span></div>
+  <div class="tools"><button class="btn small ghost" id="allTr">和訳をすべて表示</button><button class="btn small ghost bmb${isBm(a.id) ? ' on' : ''}" data-bm="${esc(a.id)}">${IC.bm}<span>ブックマーク</span></button><span class="prep" id="prep"></span></div>
   <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。色のついた単語は特に覚えたい単語です。</p>
   <div id="paras">${a.paras.map((p, i) => `<div class="para" data-p="${i}"><p>${renderPara(p, a.study?.vocab)}</p><button class="trb" data-p="${i}">訳</button><div class="tr" hidden></div></div>`).join('')}</div>
   <div id="end" style="margin-top:10px"><button class="btn wide" id="toQuiz">小テストを受ける</button></div>
@@ -892,23 +950,40 @@ function showStats() {
   if (!act(d)) d = dayAdd(d, -1);
   while (act(d)) { s++; d = dayAdd(d, -1); }
   const t = log[today()] || {};
-  const tot = Object.values(log).reduce((o, x) => { for (const k in x) o[k] = (o[k] || 0) + x[k]; return o; }, {});
+  const per = store.get('statsPer', 'month');
+  const td = today(), first = td.slice(0, 8) + '01';
+  const inPer = d => per === 'week' ? d > dayAdd(td, -7) && d <= td : per === 'month' ? d >= first && d <= td : true;
+  const sum = Object.entries(log).filter(([d]) => inPer(d)).reduce((o, [, x]) => { for (const k in x) o[k] = (o[k] || 0) + x[k]; return o; }, {});
   const cards = Object.values(store.get('cards', {}));
-  const days14 = Array.from({ length: 14 }, (_, k) => dayAdd(today(), k - 13));
-  const val = d => { const x = log[d] || {}; return (x.cr || 0) + (x.cl || 0) + (x.read || 0) * 10 + (x.qt || 0) * 2; };
-  const max = Math.max(1, ...days14.map(val));
-  view.innerHTML = `<div class="tiles"><div class="tile"><div class="ti">🔥</div><b>${s}<small>日</small></b><span>連続学習</span></div><div class="tile"><div class="ti">${IC.bars}</div><b>${tot.read || 0}</b><span>読んだ記事</span></div><div class="tile"><div class="ti">${IC.book}</div><b>${cards.filter(c => (c.level || 0) >= 3).length}</b><span>覚えた単語</span></div></div>
-  ${act(today()) ? '' : '<p class="note" style="text-align:center;margin:-4px 0 0">今日はまだ勉強していません</p>'}
+  const val = x => { x = x || {}; return (x.cr || 0) + (x.cl || 0) + (x.read || 0) * 10 + (x.qt || 0) * 2; };
+  let cols;
+  if (per === 'week') cols = Array.from({ length: 7 }, (_, k) => { const d = dayAdd(td, k - 6); return { k: d, lab: +d.slice(8), v: val(log[d]), read: log[d]?.read, now: d === td }; });
+  else if (per === 'month') {
+    const n = new Date(+td.slice(0, 4), +td.slice(5, 7), 0).getDate();
+    cols = Array.from({ length: n }, (_, k) => { const d = first.slice(0, 8) + String(k + 1).padStart(2, '0'); return { k: d, lab: k % 7 === 0 ? k + 1 : '&nbsp;', v: d <= td ? val(log[d]) : 0, read: log[d]?.read, now: d === td }; });
+  } else {
+    const ms = Object.keys(log).map(d => d.slice(0, 7)); ms.push(td.slice(0, 7));
+    let m = ms.sort()[0]; const out = [];
+    while (m <= td.slice(0, 7)) { out.push(m); const [y, mo] = m.split('-').map(Number); m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`; }
+    cols = out.slice(-12).map(m => { const xs = Object.entries(log).filter(([d]) => d.startsWith(m)).map(([, x]) => x); return { k: m, lab: +m.slice(5) + '月', v: xs.reduce((a, x) => a + val(x), 0), read: xs.some(x => x.read), now: m === td.slice(0, 7) }; });
+  }
+  const max = Math.max(1, ...cols.map(c => c.v));
+  const pname = { week: 'この7日間', month: '今月', all: 'これまで' }[per];
+  const rate = x => x.qt ? Math.round((x.qc || 0) / x.qt * 100) + '%' : '—';
+  view.innerHTML = `<div class="seg">${[['week', '週'], ['month', '月'], ['all', '合計']].map(([k, l]) => `<button data-per="${k}" class="${per === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <div class="tiles"><div class="tile"><div class="ti">🔥</div><b>${s}<small>日</small></b><span>連続学習</span></div><div class="tile"><div class="ti">${IC.bars}</div><b>${sum.read || 0}</b><span>読んだ記事</span></div><div class="tile"><div class="ti">${IC.book}</div><b>${cards.filter(c => (c.level || 0) >= 3).length}</b><span>覚えた単語</span></div></div>
+  ${act(td) ? '' : '<p class="note" style="text-align:center;margin:-4px 0 0">今日はまだ勉強していません</p>'}
+  <div class="h2">学習の推移（${pname}）</div>
+  <div class="panel"><div class="bars${cols.length > 14 ? ' many' : ''}">${cols.map(c => `<div title="${c.k}">${c.read && cols.length <= 14 ? '📰' : ''}<i class="${c.v ? '' : 'zero'}${c.now ? ' now' : ''}" style="height:${Math.round(c.v / max * 90)}%"></i>${c.lab}</div>`).join('')}</div>
+  <p class="note" style="margin:6px 0 0">棒の高さは学習量（記事・テスト・カード）。${cols.length <= 14 ? (per === 'all' ? '📰は記事を読んだ月。' : '📰は記事を読んだ日。') : ''}</p></div>
+  <div class="h2">${pname}</div>
+  <div class="grid"><div class="cell"><b>${sum.read || 0}</b><span>読んだ記事</span></div><div class="cell"><b>${sum.quiz || 0}</b><span>受けた小テスト</span></div>
+  <div class="cell"><b>${rate(sum)}</b><span>小テストの正答率</span></div><div class="cell"><b>${(sum.cr || 0) + (sum.cl || 0)}</b><span>復習したカード</span></div>
+  <div class="cell"><b>${sum.add || 0}</b><span>追加した単語</span></div><div class="cell"><b>${cards.length}</b><span>単語カード（全部）</span></div></div>
   <div class="h2">今日</div>
   <div class="grid"><div class="cell"><b>${t.read || 0}</b><span>読んだ記事</span></div><div class="cell"><b>${(t.cr || 0) + (t.cl || 0)}</b><span>復習したカード</span></div>
-  <div class="cell"><b>${t.qt ? Math.round((t.qc || 0) / t.qt * 100) + '%' : '—'}</b><span>小テストの正答率</span></div><div class="cell"><b>${t.add || 0}</b><span>追加した単語</span></div></div>
-  <div class="h2">学習の推移（2週間）</div>
-  <div class="panel"><div class="bars">${days14.map(d => { const v = val(d); return `<div title="${d}">${(log[d]?.read) ? '📰' : ''}<i class="${v ? '' : 'zero'}" style="height:${Math.round(v / max * 90)}%"></i>${+d.slice(8)}</div>`; }).join('')}</div>
-  <p class="note" style="margin:6px 0 0">棒の高さは学習量（記事・テスト・カード）。📰は記事を読んだ日。</p></div>
-  <div class="h2">これまで</div>
-  <div class="grid"><div class="cell"><b>${tot.read || 0}</b><span>読んだ記事</span></div><div class="cell"><b>${tot.quiz || 0}</b><span>受けた小テスト</span></div>
-  <div class="cell"><b>${cards.length}</b><span>単語カード</span></div><div class="cell"><b>${cards.filter(c => (c.level || 0) >= 3).length}</b><span>ほぼ覚えた単語（●3つ以上）</span></div>
-  <div class="cell"><b>${tot.qt ? Math.round((tot.qc || 0) / tot.qt * 100) + '%' : '—'}</b><span>小テストの正答率</span></div><div class="cell"><b>${(tot.cr || 0) + (tot.cl || 0)}</b><span>復習したカード</span></div></div>`;
+  <div class="cell"><b>${rate(t)}</b><span>小テストの正答率</span></div><div class="cell"><b>${t.add || 0}</b><span>追加した単語</span></div></div>`;
+  view.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-per]'); if (b) { store.set('statsPer', b.dataset.per); showStats(); } };
 }
 
 /* ========== 設定 ========== */
@@ -1045,13 +1120,14 @@ if (MOCK) {
   const realFetch = window.fetch.bind(window);
   const S = ['The government announced a new plan on Monday to tackle rising energy prices, saying households would receive direct support this winter.', 'Officials said the measures would cost about £5bn and would be funded partly by a temporary tax on large energy companies.', 'Critics argued that the package did not go far enough, while business groups warned of the impact on investment.', 'The prime minister insisted the scheme was fair and said further steps could follow in the spring.'];
   const body = `<p>${S[0]}</p><figure><img src="x"><figcaption><p>Photograph: someone</p></figcaption></figure><p>${S[1]}</p><aside><p>Related: something else</p></aside><p>${S[2]}</p><h2>Next steps</h2><p>${S[3]}</p>`;
-  const mk = (id, sec, type, wc) => ({ id, type, sectionId: sec, sectionName: sec[0].toUpperCase() + sec.slice(1), webTitle: 'Title ' + id, webUrl: 'https://example.com/' + id, webPublicationDate: '2026-12-25T06:00:00Z', fields: { headline: 'Headline for ' + id, trailText: '<strong>Trail</strong> text for ' + id, byline: 'A Reporter', wordcount: String(wc), body } });
+  const TH = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300"><rect width="500" height="300" fill="#8aa7c8"/><circle cx="380" cy="90" r="50" fill="#f3d27a"/><path d="M0 300 L160 150 L280 260 L360 200 L500 300z" fill="#3f5f7f"/></svg>');
+  const mk = (id, sec, type, wc) => ({ id, type, sectionId: sec, sectionName: sec[0].toUpperCase() + sec.slice(1), webTitle: 'Title ' + id, webUrl: 'https://example.com/' + id, webPublicationDate: '2026-12-25T06:00:00Z', fields: { headline: 'Headline for ' + id, trailText: '<strong>Trail</strong> text for ' + id, byline: 'A Reporter', wordcount: String(wc), body, thumbnail: wc >= 700 ? TH : '' } });
   const picks = [mk('world/live/1', 'world', 'liveblog', 900), mk('commentisfree/1', 'commentisfree', 'article', 800), mk('world/a1', 'world', 'article', 700), mk('world/a2', 'world', 'article', 650), mk('world/a3', 'world', 'article', 640), mk('technology/a4', 'technology', 'article', 120), mk('business/a5', 'business', 'article', 900), mk('science/a6', 'science', 'article', 1000)];
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json' } });
   window.fetch = async (u, opt = {}) => {
     u = String(u); await new Promise(r => setTimeout(r, 300));
     if (u.startsWith(G + '/international')) return J({ response: { status: 'ok', editorsPicks: picks } });
-    if (u.startsWith(G + '/search')) return J({ response: { status: 'ok', results: [] } });
+    if (u.startsWith(G + '/search')) { const ids = new URL(u).searchParams.get('ids'); return J({ response: { status: 'ok', results: ids ? ids.split(',').map((id, i) => ({ id, fields: { thumbnail: i % 2 ? '' : TH } })) : [] } }); }
     if (u.startsWith(G + '/')) { const id = decodeURIComponent(new URL(u).pathname.slice(1)); return J({ response: { content: picks.find(x => x.id === id) || picks[2] } }); }
     if (u.startsWith(GM + '/models?')) return J({ models: [{ name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] }, { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] });
     if (u.includes(':generateContent')) {
