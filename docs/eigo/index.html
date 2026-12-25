@@ -13,6 +13,7 @@
 <title>英語ニュース</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
 <style>
 :root{--bg:#f6f1e7;--card:#fffdf8;--line:#e2d9c6;--ink:#1d2228;--sub:#6b6f75;--acc:#0b4f8a;--accInk:#fff;--soft:#e8eff7;--mark:#fff1b8;--ok:#1f8a4c;--ng:#c8402f;--vline:#0b4f8a;--tabs:62px;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#15181c;--card:#1e2227;--line:#2e343b;--ink:#eef0f2;--sub:#9aa1a9;--acc:#5aa9f0;--accInk:#08131f;--soft:#1d2b3a;--mark:#4a3f12;--ok:#3ec46d;--ng:#ff6b5e;--vline:#5aa9f0;color-scheme:dark}}
@@ -150,8 +151,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const qs = new URLSearchParams(location.search);
 if (qs.has('demo')) localStorage.setItem('eg.demo', '1');
-const DEMO = localStorage.getItem('eg.demo') === '1';
-const P = DEMO ? 'egd.' : 'eg.';
+const MOCK = qs.has('mock'); // 動作確認用（偽のGuardian/Geminiの応答）
+const DEMO = !MOCK && localStorage.getItem('eg.demo') === '1';
+const P = MOCK ? 'egm.' : DEMO ? 'egd.' : 'eg.';
 const DAY = 864e5;
 class UserErr extends Error {}
 
@@ -161,7 +163,8 @@ const store = {
   del(k) { localStorage.removeItem(P + k); },
   keys() { return Object.keys(localStorage).filter(k => k.startsWith(P)).map(k => k.slice(P.length)); }
 };
-const settings = () => store.get('settings', { gKey: '', aiKey: '', accent: 'gb' });
+const settings = () => { if (MOCK) return { gKey: 'mock', aiKey: 'mock', accent: 'gb' }; try { return { gKey: '', aiKey: '', accent: 'gb', ...JSON.parse(localStorage.getItem('eg.settings') || '{}') }; } catch { return { gKey: '', aiKey: '', accent: 'gb' }; } };
+const saveSettings = v => { if (!MOCK) localStorage.setItem('eg.settings', JSON.stringify(v)); };
 const today = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
 const dayAdd = (d, n) => today(Date.parse(d + 'T00:00:00+09:00') + n * DAY);
 const jpDate = d => { const [, m, dd] = d.split('-'); return `${+m}月${+dd}日`; };
@@ -377,7 +380,7 @@ const view = $('#view');
 function setHead(title, back) {
   $('#ttl').textContent = title;
   $('#back').hidden = !back;
-  $('#back').onclick = () => { if (back === true) history.back(); else location.hash = back; };
+  $('#back').onclick = () => { if (typeof back === 'function') back(); else if (back === true) history.back(); else location.hash = back; };
 }
 function setTab(t) { document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === t)); }
 let routeId = 0;
@@ -510,7 +513,18 @@ async function showArticle(aid, id) {
   $('#paras').onclick = e => {
     const tb = e.target.closest('.trb');
     if (tb) { const el = tb.closest('.para'); toggle(el, el.querySelector('.tr').hidden); return; }
-    const w = e.target.closest('.w');
+    let w = e.target.closest('.w');
+    if (!w) {
+      const para = e.target.closest('.para p'); if (!para) return;
+      let best = null, bd = 1e9;
+      for (const sp of para.querySelectorAll('.w')) {
+        const r = sp.getBoundingClientRect();
+        if (e.clientY < r.top - 4 || e.clientY > r.bottom + 4) continue;
+        const d = e.clientX < r.left ? r.left - e.clientX : e.clientX > r.right ? e.clientX - r.right : 0;
+        if (d < bd) { bd = d; best = sp; }
+      }
+      if (best && bd < 24) w = best;
+    }
     if (w) openWord(a, w);
   };
   $('#allTr').onclick = () => { showAll = !showAll; view.querySelectorAll('.para').forEach(el => toggle(el, showAll)); $('#allTr').textContent = showAll ? '和訳をすべて隠す' : '和訳をすべて表示'; };
@@ -653,7 +667,7 @@ function showCards() {
   };
 }
 function session(keys) {
-  setHead('単語カード', '#/cards');
+  setHead('単語カード', showCards);
   let i = 0, okN = 0; const ng = [];
   const draw = () => {
     if (i >= keys.length) return done();
@@ -707,7 +721,8 @@ function session(keys) {
     <div class="score" style="font-size:30px">分かった ${okN}　/　分からない ${ng.length}</div>
     <p>${ng.length ? '分からなかった単語は、もう一度やっておくと定着しやすいです。' : '全部分かりました！🎉'}</p></div>
     ${ng.length ? `<button class="btn wide" id="again">分からなかった単語をもう一度（${ng.length}語）</button>` : ''}
-    <a class="btn ghost wide" style="display:block;text-align:center;text-decoration:none;line-height:24px;margin-top:10px" href="#/cards">単語カードのトップへ</a>`;
+    <button class="btn ghost wide" style="margin-top:10px" id="top">単語カードのトップへ</button>`;
+    $('#top').onclick = showCards;
     if (ng.length) $('#again').onclick = () => session(shuffle(ng));
   };
   draw();
@@ -730,7 +745,7 @@ function showStats() {
   view.innerHTML = `<div class="panel" style="text-align:center"><div class="streak">🔥 ${s}日</div><div class="note">連続で勉強した日数${act(today()) ? '' : '（今日はまだ）'}</div></div>
   <div class="h2">今日</div>
   <div class="grid"><div class="cell"><b>${t.read || 0}</b><span>読んだ記事</span></div><div class="cell"><b>${(t.cr || 0) + (t.cl || 0)}</b><span>復習したカード</span></div>
-  <div class="cell"><b>${t.qt ? Math.round((t.qc || 0) / t.qt * 100) + '%' : '—'}</b><span>小テストの正答率</span></div><div class="cell"><b>${t.add || 0}</b><span>新しく覚える単語</span></div></div>
+  <div class="cell"><b>${t.qt ? Math.round((t.qc || 0) / t.qt * 100) + '%' : '—'}</b><span>小テストの正答率</span></div><div class="cell"><b>${t.add || 0}</b><span>追加した単語</span></div></div>
   <div class="h2">この2週間</div>
   <div class="panel"><div class="bars">${days14.map(d => { const v = val(d); return `<div title="${d}">${(log[d]?.read) ? '📰' : ''}<i class="${v ? '' : 'zero'}" style="height:${Math.round(v / max * 90)}%"></i>${+d.slice(8)}</div>`; }).join('')}</div>
   <p class="note" style="margin:6px 0 0">棒の高さは学習量（記事・テスト・カード）。📰は記事を読んだ日。</p></div>
@@ -746,7 +761,7 @@ function showSettings() {
   const st = settings();
   view.innerHTML = `${DEMO ? `<div class="panel"><b>いまはデモです。</b><p class="note">サンプル記事で動きを見られます。キーを入れて本番を使うときはデモを終えてください（デモの記録は本番に残りません）。</p><button class="btn wide" id="exitDemo">デモを終える</button></div>` : ''}
   <div class="panel"><div class="h2" style="margin-top:0">① Guardianのキー</div>
-  <ol class="steps"><li>パソコンかiPhoneで <b>open-platform.theguardian.com</b> を開き、「Register for a developer key」を押す。</li>
+  <ol class="steps"><li>パソコンかiPhoneで <b>open-platform.theguardian.com</b> を開き、developer key（無料・個人用）の登録ボタンを押す。</li>
   <li>名前・メールアドレス・使い道（例: personal English study app）を入れて送る。規約もそこで確認できます。</li>
   <li>届いたメールのキーをコピーして、下に貼る。</li></ol>
   <input id="gKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Guardianのキー" value="${esc(st.gKey)}">
@@ -768,9 +783,9 @@ function showSettings() {
   <p class="note" style="text-align:center">記事: The Guardian（Guardian Open Platform）</p>`;
   $('#accent').value = st.accent || 'gb';
   const read = () => ({ gKey: $('#gKey').value.trim(), aiKey: $('#aiKey').value.trim(), accent: $('#accent').value });
-  $('#save').onclick = () => { const was = settings(); store.set('settings', read()); if (was.aiKey !== read().aiKey) store.del('models'); toast('保存しました'); if (hasKeys()) setTimeout(() => location.hash = '#/', 600); };
-  $('#tG').onclick = async () => { store.set('settings', read()); $('#rG').textContent = '確認中…'; try { await gget('/search', { 'page-size': '1' }); $('#rG').textContent = '✅ つながりました'; } catch (e) { $('#rG').textContent = '⚠️ ' + e.message; } };
-  $('#tA').onclick = async () => { store.set('settings', read()); store.del('models'); $('#rA').textContent = '確認中…'; try { const l = await models(); $('#rA').textContent = '✅ つながりました（' + l[0] + '）'; } catch (e) { $('#rA').textContent = '⚠️ ' + e.message; } };
+  $('#save').onclick = () => { const was = settings(); saveSettings(read()); if (was.aiKey !== read().aiKey) store.del('models'); toast('保存しました'); if (hasKeys()) setTimeout(() => location.hash = '#/', 600); };
+  $('#tG').onclick = async () => { saveSettings(read()); $('#rG').textContent = '確認中…'; try { await gget('/search', { 'page-size': '1' }); $('#rG').textContent = '✅ つながりました'; } catch (e) { $('#rG').textContent = '⚠️ ' + e.message; } };
+  $('#tA').onclick = async () => { saveSettings(read()); store.del('models'); $('#rA').textContent = '確認中…'; try { const l = await models(); $('#rA').textContent = '✅ つながりました（' + l[0] + '）'; } catch (e) { $('#rA').textContent = '⚠️ ' + e.message; } };
   if (DEMO) $('#exitDemo').onclick = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('egd.')) localStorage.removeItem(k); localStorage.removeItem('eg.demo'); location.href = location.pathname; };
   $('#exp').onclick = () => {
     const data = { app: 'eigo-news', at: new Date().toISOString(), cards: store.get('cards', {}), log: store.get('log', {}) };
@@ -859,8 +874,36 @@ function seedDemo() {
   if (!Object.keys(cards).length) { addCard(demoData['demo/sleep-study'].study.vocab[2], { sentence: demoData['demo/sleep-study'].a.paras[1], word: 'significantly', src: 'Sample' }); addCard(demoData['demo/bike-lanes'].study.vocab[4], { sentence: demoData['demo/bike-lanes'].a.paras[1], word: 'abandon', src: 'Sample' }); }
 }
 
+
+/* ========== 動作確認用の偽の応答（?mock=1 のときだけ） ========== */
+if (MOCK) {
+  const realFetch = window.fetch.bind(window);
+  const S = ['The government announced a new plan on Monday to tackle rising energy prices, saying households would receive direct support this winter.', 'Officials said the measures would cost about £5bn and would be funded partly by a temporary tax on large energy companies.', 'Critics argued that the package did not go far enough, while business groups warned of the impact on investment.', 'The prime minister insisted the scheme was fair and said further steps could follow in the spring.'];
+  const body = `<p>${S[0]}</p><figure><img src="x"><figcaption><p>Photograph: someone</p></figcaption></figure><p>${S[1]}</p><aside><p>Related: something else</p></aside><p>${S[2]}</p><h2>Next steps</h2><p>${S[3]}</p>`;
+  const mk = (id, sec, type, wc) => ({ id, type, sectionId: sec, sectionName: sec[0].toUpperCase() + sec.slice(1), webTitle: 'Title ' + id, webUrl: 'https://example.com/' + id, webPublicationDate: '2026-12-25T06:00:00Z', fields: { headline: 'Headline for ' + id, trailText: '<strong>Trail</strong> text for ' + id, byline: 'A Reporter', wordcount: String(wc), body } });
+  const picks = [mk('world/live/1', 'world', 'liveblog', 900), mk('commentisfree/1', 'commentisfree', 'article', 800), mk('world/a1', 'world', 'article', 700), mk('world/a2', 'world', 'article', 650), mk('world/a3', 'world', 'article', 640), mk('technology/a4', 'technology', 'article', 120), mk('business/a5', 'business', 'article', 900), mk('science/a6', 'science', 'article', 1000)];
+  const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json' } });
+  window.fetch = async (u, opt = {}) => {
+    u = String(u); await new Promise(r => setTimeout(r, 300));
+    if (u.startsWith(G + '/international')) return J({ response: { status: 'ok', editorsPicks: picks } });
+    if (u.startsWith(G + '/search')) return J({ response: { status: 'ok', results: [] } });
+    if (u.startsWith(G + '/')) { const id = decodeURIComponent(new URL(u).pathname.slice(1)); return J({ response: { content: picks.find(x => x.id === id) || picks[2] } }); }
+    if (u.startsWith(GM + '/models')) return J({ models: [{ name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] }, { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] });
+    if (u.includes(':generateContent')) {
+      const b = JSON.parse(opt.body), prompt = b.contents[0].parts[0].text;
+      if (b.generationConfig.thinkingConfig && u.includes('/gemini-2.5-flash:')) return J({ error: { message: 'Budget 0 is invalid. This model only works in thinking mode.' } }, 400);
+      let out;
+      if (/Translate each numbered/.test(prompt)) { const n = +prompt.match(/exactly (\d+) strings/)[1]; out = { t: Array.from({ length: n }, (_, i) => `（確認用の訳 ${i + 1}）`) }; }
+      else if (/"vocab":\[/.test(prompt)) out = { vocab: [{ w: 'tackle', lemma: 'tackle', pos: '動詞', ipa: '/ˈtækl/', ja: '取り組む', other: 'タックルする', ex: 'We must tackle this problem.', exja: 'この問題に取り組まねばならない。', der: [{ w: 'tackler', pos: '名詞', ja: 'タックルする人' }] }, { w: 'go far enough', lemma: 'go far enough', pos: '熟語', ipa: '', ja: '十分である', other: '', ex: 'The plan does not go far enough.', exja: 'その計画は不十分だ。', der: [] }], quiz: [{ kind: 'content', q: 'What did the government announce?', choices: ['A plan on energy prices', 'A new airport', 'A sports event', 'A school holiday'], a: 0, why: '第1段落。' }, { kind: 'vocab', w: 'tackle', q: '“tackle” の記事での意味は？', choices: ['取り組む', '避ける', '売る', '描く'], a: 0, why: 'tackle rising energy prices＝高騰に取り組む。' }] };
+      else { const w = prompt.match(/tapped the word "([^"]+)"/)[1]; out = { w, lemma: w.toLowerCase(), pos: '名詞', ipa: '/test/', ja: '確認用の意味', other: '', phrase: { text: '', ja: '' }, ex: 'An example with ' + w + '.', exja: '例文の訳', der: [{ w: w + 'ness', pos: '名詞', ja: '派生語' }] }; }
+      return J({ candidates: [{ content: { parts: [{ text: '```json\n' + JSON.stringify(out) + '\n```' }] } }] });
+    }
+    return realFetch(u, opt);
+  };
+}
+
 /* ========== 起動 ========== */
-$('#demoTag').hidden = !DEMO;
+$('#demoTag').hidden = !DEMO && !MOCK; if (MOCK) $('#demoTag').textContent = '確認用';
 prune();
 route();
 </script>
