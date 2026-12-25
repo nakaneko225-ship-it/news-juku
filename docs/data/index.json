@@ -1,6 +1,18 @@
 {
- "updated": 1798162574874,
+ "updated": 1798162993709,
  "items": [
+  {
+   "id": "a6d151e76d77",
+   "genre": "エンタメ",
+   "title": "堺雅人 紅白でまさかのダンス挑戦",
+   "origTitle": "堺雅人 紅白でまさかのダンス挑戦",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607530?source=rss",
+   "date": "2026-12-25T01:38:20.000Z",
+   "collectedAt": 1798162993709,
+   "gist": "第77回NHK紅白歌合戦で、司会の堺雅人が乃木坂46と共演しダンスに挑戦すると発表された。",
+   "level": "ふつう"
+  },
   {
    "id": "87b1b4514826",
    "genre": "社会",
