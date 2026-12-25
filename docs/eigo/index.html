@@ -992,7 +992,7 @@ function showCards() {
   <div style="margin:12px 0;display:grid;gap:8px">
   <button class="btn wide" id="sDue" ${due.length ? '' : 'disabled'}>今日の復習をはじめる（${due.length}${unit}）</button>
   <div class="row"><button class="btn ghost" style="flex:1" id="sWeak" ${weak.length ? '' : 'disabled'}>苦手な${label}（${weak.length}）</button><button class="btn ghost" style="flex:1" id="sAll">全部シャッフル</button></div></div>
-  <p class="note">右スワイプ＝分かった、左スワイプ＝分からなかった。分かったものも忘れた頃にまた出ます（1日後→3日後→1週間後→2週間後→1か月後→2か月後）。分からなかったものは翌日からやり直し。</p>
+  <p class="note">右スワイプ＝分かった、左スワイプ＝分からなかった。分かったものも忘れた頃にまた出ます（1日後→3日後→1週間後→2週間後→1か月後→2か月後）。分からなかったものは今日の復習に残り、間隔は最初からやり直しです。</p>
   <div class="h2">${label}の一覧</div>
   <ul class="wl">${all.map(([k, c]) => `<li><div class="t"><b>${esc(c.w)}</b> ${spk(c.w, 1)}<div>${esc(c.ja)}</div></div><span class="lv">${'●'.repeat(Math.min(5, c.level || 0))}${'○'.repeat(5 - Math.min(5, c.level || 0))}<br><span class="nx">次: ${nextLabel(c)}</span></span><button class="x" data-del="${esc(k)}" aria-label="削除">×</button></li>`).join('')}</ul>`;
   const start = list => session(shuffle(list.map(([k]) => k)).slice(0, 30));
