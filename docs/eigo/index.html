@@ -146,6 +146,11 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .tile b{display:block;font-size:26px;font-weight:800;margin-top:6px;line-height:1.2}
 .tile b small{font-size:14px;margin-left:1px}
 .tile span{font-size:12px;color:var(--sub)}
+.welcome{text-align:center;padding:10px 0 14px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.welcome .logo{width:44px;height:38px}.welcome .bn{font-size:30px}
+.welcome p{margin:8px 0 0;color:var(--sub);font-size:14px;letter-spacing:.08em}
+.fcard .blk .en+.note,.sheet .blk .en+.note{margin-top:2px}
+.mean{color:var(--acc)}
 .cell b{display:block;font-size:24px}
 .cell span{font-size:12px;color:var(--sub)}
 .bars{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
@@ -400,7 +405,7 @@ Rules:
   return { vocab, quiz };
 }
 async function aiWord(w, sentence) {
-  if (DEMO) return { w, ja: '（デモでは点線の単語だけ意味が出ます。キーを入れると、どの単語でも調べられます）', der: [] };
+  if (DEMO) return { w, ja: '（デモでは色のついた単語だけ意味が出ます。キーを入れると、どの単語でも調べられます）', der: [] };
   const j = await ai(`A Japanese learner of English tapped the word "${w}" in this sentence from a news article:
 "${sentence}"
 Explain it for them. Return JSON only:
@@ -561,7 +566,7 @@ function artCard(a, i) {
   <div class="badges"><span class="mt">${IC.clock}約${min}分</span><span class="mt">${IC.doc}${a.wc}語</span>${a.tr && a.study ? '<span class="badge">和訳・テスト準備OK</span>' : ''}${a.readAt ? '<span class="badge ok">読んだ ✓</span>' : ''}${a.quiz ? `<span class="badge ok">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}</div></a>`;
 }
 function showWelcome() {
-  view.innerHTML = `<div class="panel"><div class="h2" style="margin-top:0">ようこそ</div>
+  view.innerHTML = `<div class="panel"><div class="welcome">${BRAND_HTML}<p>ニュースで、使える英語力をつくる</p></div>
   <p>The Guardianの記事を毎日5本選んで、単語タップ・和訳・小テスト・単語カードで英語を勉強するアプリです。</p>
   <p>使い始めるには、無料のキーを2つ、<b>設定</b>タブに入れます（最初の1回だけ）。</p>
   <a class="btn wide" href="#/settings" style="display:block;text-align:center;text-decoration:none;line-height:24px">設定へ進む</a>
@@ -826,7 +831,7 @@ function session(keys) {
     view.innerHTML = `<div class="prog">${i + 1} / ${keys.length}</div>
     <div class="deck"><div class="fcard" id="fc"><div class="stamp ok">分かった</div><div class="stamp ng">分からない</div>
       <div id="face"><div class="big">${esc(c.w)}</div><div style="margin-top:10px">${spk(c.w)}</div>${c.ipa ? `<div class="note">${esc(c.ipa)}</div>` : ''}<div class="hint">意味を思い浮かべてから、タップで答えを確認</div></div></div></div>
-    <div class="swb"><button class="btn ng" id="bNg">✕ 分からない</button><button class="btn ok" id="bOk">◯ 分かった</button></div>
+    <div class="swb"><button class="btn ng" id="bNg">✕ 分からない</button><button class="btn ok" id="bOk">○ 分かった</button></div>
     <p class="note" style="text-align:center">分かったら右へ、分からなかったら左へスワイプ</p>`;
     const fc = $('#fc');
     let flipped = false;
