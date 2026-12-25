@@ -7,68 +7,86 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="英語ニュース">
-<meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#15181c" media="(prefers-color-scheme: dark)">
-<title>英語ニュース</title>
+<meta name="apple-mobile-web-app-title" content="NewsForge">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121a2b" media="(prefers-color-scheme: dark)">
+<title>NewsForge（ニュースフォージ）</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <style>
-:root{--bg:#f6f1e7;--card:#fffdf8;--line:#e2d9c6;--ink:#1d2228;--sub:#6b6f75;--acc:#0b4f8a;--accInk:#fff;--soft:#e8eff7;--mark:#fff1b8;--ok:#1f8a4c;--ng:#c8402f;--vline:#0b4f8a;--tabs:62px;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#15181c;--card:#1e2227;--line:#2e343b;--ink:#eef0f2;--sub:#9aa1a9;--acc:#5aa9f0;--accInk:#08131f;--soft:#1d2b3a;--mark:#4a3f12;--ok:#3ec46d;--ng:#ff6b5e;--vline:#5aa9f0;color-scheme:dark}}
+:root{--bg:#f4f6fa;--card:#fff;--line:#e2e7ef;--ink:#14213d;--sub:#667085;--acc:#173a73;--acc2:#3d72d6;--accInk:#fff;--soft:#e7eefa;--mark:#d6e4fb;--ok:#1f8a4c;--ng:#c8402f;--vline:#173a73;--head:#fff;--shadow:0 1px 2px rgba(20,33,61,.05),0 4px 14px rgba(20,33,61,.06);--hero:linear-gradient(140deg,#2c4d8a 0%,#16295a 55%,#0d1a3a 100%);--tabs:62px;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1422;--card:#172033;--line:#26324b;--ink:#e9eef7;--sub:#9aa6ba;--acc:#7fa9f2;--acc2:#7fa9f2;--accInk:#0b1424;--soft:#1d2c48;--mark:#28406a;--ok:#3ec46d;--ng:#ff6b5e;--vline:#7fa9f2;--head:#121a2b;--shadow:none;--hero:linear-gradient(140deg,#2a4680 0%,#16295a 60%,#101e40 100%);color-scheme:dark}}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;padding-bottom:calc(var(--tabs) + 20px + env(safe-area-inset-bottom));touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer}
 a{color:var(--acc)}
 input,select{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header{position:sticky;top:0;z-index:5;background:var(--head);padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+.brand{display:inline-flex;align-items:center;gap:7px;vertical-align:middle}
+.logo{width:30px;height:26px;flex:none}
+.logo .l1{fill:var(--acc)}.logo .l2{fill:var(--acc2)}
+@media (prefers-color-scheme:dark){.logo .l1{fill:var(--ink)}}
+.bn{font-size:22px;font-weight:800;letter-spacing:-.01em;color:var(--acc)}.bn em{font-style:normal;color:var(--acc2)}
+@media (prefers-color-scheme:dark){.bn{color:var(--ink)}}
+.ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.13em;flex:none}
 #back{border:0;background:none;color:var(--acc);font-weight:700;padding:6px 4px;font-size:17px}
 .tag{font-size:12px;font-weight:700;background:var(--ng);color:#fff;border-radius:6px;padding:2px 8px}
 main{max-width:720px;margin:0 auto;padding:12px 16px}
 nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav#tabs a{flex:1;height:var(--tabs);display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;color:var(--sub);font-size:20px;gap:1px}
+nav#tabs a{flex:1;height:var(--tabs);display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;color:var(--sub);font-size:23px;gap:3px}
+nav#tabs a .ic{stroke-width:1.8;vertical-align:0}
 nav#tabs a span{font-size:11px;font-weight:600}
 nav#tabs a.on{color:var(--acc)}
+nav#tabs a.on span{font-weight:800}
+nav#tabs a.on .ic{stroke-width:2.3}
 .btn{border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font-weight:700;padding:12px 18px;min-height:48px}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
 .btn.small{min-height:36px;padding:6px 12px;font-size:14px}
 .btn.wide{width:100%}
 .btn:disabled{opacity:.5}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
 .note{font-size:13px;color:var(--sub)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.h2{font-size:20px;font-weight:800;margin:18px 0 8px}
+.h2{font-size:19px;font-weight:800;margin:18px 0 8px;display:flex;align-items:center;gap:8px}
 .status{display:flex;gap:10px;align-items:center;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:12px 0;font-size:15px}
 .err{border-color:var(--ng);color:var(--ng)}
 .spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;flex:none}
 @keyframes s{to{transform:rotate(1turn)}}
 /* list */
-.acard{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:10px 0;text-decoration:none;color:var(--ink)}
-.acard .sec{font-size:12px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.04em}
-.acard h3{font-family:Georgia,"Times New Roman",serif;font-size:19px;line-height:1.3;margin:4px 0 6px}
+.acard{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0;text-decoration:none;color:var(--ink);box-shadow:var(--shadow)}
+.acard .sec,.secp{display:inline-block;font-size:11px;font-weight:800;color:var(--acc);background:var(--soft);border-radius:6px;padding:2px 7px;text-transform:uppercase;letter-spacing:.05em}
+.acard.hero{background:var(--hero);border:0;color:#fff;padding:18px 18px 16px;box-shadow:0 8px 24px rgba(13,26,58,.25)}
+.acard.hero .sec{background:#fff;color:#16295a}
+.acard.hero h3{font-size:23px}
+.acard.hero .tja{color:rgba(255,255,255,.9)}
+.acard.hero p,.acard.hero .mt{color:rgba(255,255,255,.75)}
+.acard.hero .badge{background:rgba(255,255,255,.14);color:#fff}
+.acard.hero .badge.ok{background:transparent;border-color:rgba(255,255,255,.6);color:#fff}
+.mt{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--sub);margin-right:10px}
+.acard h3{font-family:Georgia,"Times New Roman",serif;font-size:19px;line-height:1.3;margin:8px 0 6px}
 .acard .tja{font-size:14px;font-weight:600;margin:-2px 0 6px}
 .acard p{margin:0;font-size:14px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .badges{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .badge{font-size:12px;border-radius:999px;padding:2px 9px;background:var(--soft);color:var(--acc);font-weight:600}
 .badge.ok{background:transparent;border:1px solid var(--ok);color:var(--ok)}
-.duebar{display:flex;justify-content:space-between;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px;text-decoration:none;color:var(--ink);margin:8px 0}
+.duebar{display:flex;justify-content:space-between;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px;text-decoration:none;color:var(--acc);font-weight:600;margin:8px 0}
 details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .old a{display:block;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:15px}
 /* article */
 .meta{font-size:13px;color:var(--sub)}
-.headline{font-family:Georgia,"Times New Roman",serif;font-size:25px;line-height:1.25;margin:6px 0}
-.by{font-size:14px;color:var(--sub);margin-bottom:6px}
+.headline{font-family:Georgia,"Times New Roman",serif;font-size:26px;line-height:1.25;margin:10px 0 8px}
+.by{font-size:13px;color:var(--sub);margin-bottom:8px;padding-bottom:10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 8px}
 .tools{position:sticky;top:calc(env(safe-area-inset-top) + 47px);z-index:4;background:var(--bg);display:flex;gap:8px;align-items:center;padding:8px 0;flex-wrap:wrap}
 .prep{font-size:13px;color:var(--sub);display:flex;gap:6px;align-items:center}
 .para{margin:0 0 18px}
 .para p{font-family:Georgia,"Times New Roman",serif;font-size:19px;line-height:1.7;margin:0}
 .w{border-radius:4px;-webkit-tap-highlight-color:transparent}
-.w.v{border-bottom:2px dotted var(--vline)}
+.w.v{background:var(--soft);color:var(--vline);font-weight:700;padding:0 2px}
 .w.sel{background:var(--mark)}
-.trb{border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:12px;padding:2px 10px;margin-top:6px;color:var(--sub)}
+.trb{border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:12px;padding:3px 12px;margin-top:6px;color:var(--acc);font-weight:600}
 .tr{font-size:15px;line-height:1.7;color:var(--sub);background:var(--card);border-left:3px solid var(--acc);padding:8px 12px;margin-top:6px;border-radius:0 8px 8px 0}
 .src{font-size:13px;color:var(--sub);border-top:1px solid var(--line);padding-top:12px;margin-top:20px}
 /* sheet */
@@ -77,8 +95,8 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .sheet-body{position:absolute;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.2)}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
 .wd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.wd b{font-family:Georgia,serif;font-size:28px}
-.spk{border:0;background:var(--soft);border-radius:999px;width:36px;height:36px;font-size:16px;flex:none}
+.wd b{font-family:Georgia,serif;font-size:28px;color:var(--ink)}
+.spk{border:0;background:var(--soft);color:var(--acc);border-radius:999px;width:36px;height:36px;font-size:16px;flex:none}
 .spk.s{width:28px;height:28px;font-size:13px}
 .sub2{color:var(--sub);font-size:14px;margin:2px 0 8px}
 .mean{font-size:19px;font-weight:700;margin:4px 0}
@@ -88,7 +106,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .der{list-style:none;padding:0;margin:0}
 .der li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .der li b{font-family:Georgia,serif;font-size:17px}
-.pos{font-size:12px;color:var(--acc);border:1px solid var(--acc);border-radius:6px;padding:0 6px}
+.pos{font-size:12px;color:var(--acc);background:var(--soft);font-weight:700;border-radius:6px;padding:1px 7px}
 /* quiz */
 .q{font-size:18px;font-weight:700;margin:8px 0 12px}
 .ch{display:block;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0;min-height:48px}
@@ -98,9 +116,9 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .score{font-size:44px;font-weight:800;text-align:center;margin:12px 0 0}
 /* cards */
 .deck{position:relative;height:min(58vh,420px);margin:12px 0;user-select:none;-webkit-user-select:none}
-.fcard{position:absolute;inset:0;background:var(--card);border:1.5px solid var(--line);border-radius:22px;box-shadow:0 8px 24px rgba(0,0,0,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;touch-action:pan-y;transition:transform .25s ease;overflow:auto}
+.fcard{position:absolute;inset:0;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 10px 30px rgba(20,33,61,.10);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;touch-action:pan-y;transition:transform .25s ease;overflow:auto}
 .fcard.drag{transition:none}
-.fcard .big{font-family:Georgia,serif;font-size:36px;font-weight:700;word-break:break-word}
+.fcard .big{font-family:Georgia,serif;font-size:38px;font-weight:700;word-break:break-word;color:var(--ink)}
 .fcard .hint{font-size:13px;color:var(--sub);margin-top:14px}
 .fcard .ctx{font-family:Georgia,serif;font-size:15px;color:var(--sub);margin-top:14px}
 .stamp{position:absolute;top:18px;font-weight:800;font-size:20px;border:3px solid;border-radius:10px;padding:2px 10px;opacity:0;pointer-events:none}
@@ -108,9 +126,9 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .stamp.ng{right:18px;color:var(--ng);transform:rotate(12deg)}
 .swb{display:flex;gap:10px}
 .swb .btn{flex:1}
-.btn.ng{background:var(--ng);color:#fff}
-.btn.ok{background:var(--ok);color:#fff}
-.prog{text-align:center;color:var(--sub);font-size:14px}
+.btn.ng{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.btn.ok{background:var(--acc);color:var(--accInk)}
+.prog{text-align:center;color:var(--sub);font-size:15px;font-weight:600}
 .wl{list-style:none;padding:0;margin:0}
 .wl li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .wl li .t{flex:1}
@@ -121,27 +139,34 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 /* stats */
 .streak{text-align:center;font-size:40px;font-weight:800;margin:8px 0 0}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.cell{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 6px 12px;text-align:center;box-shadow:var(--shadow)}
+.tile .ti{font-size:24px;line-height:1;color:var(--acc2);height:26px}
+.tile b{display:block;font-size:26px;font-weight:800;margin-top:6px;line-height:1.2}
+.tile b small{font-size:14px;margin-left:1px}
+.tile span{font-size:12px;color:var(--sub)}
 .cell b{display:block;font-size:24px}
 .cell span{font-size:12px;color:var(--sub)}
 .bars{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
 .bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--sub)}
-.bars i{display:block;width:100%;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px}
+.bars i{display:block;width:100%;background:color-mix(in srgb,var(--acc2) 45%,var(--card));border-radius:4px 4px 0 0;min-height:2px}
+.bars div:last-child i{background:var(--acc)}
 .bars i.zero{background:var(--line)}
 ol.steps{padding-left:20px;margin:6px 0}
 ol.steps li{margin:6px 0}
-#toast{position:fixed;left:50%;bottom:calc(var(--tabs) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast{position:fixed;font-weight:600;left:50%;bottom:calc(var(--tabs) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 #toast.on{opacity:1}
 </style>
 </head>
 <body>
-<header><button id="back" hidden>‹ 戻る</button><h1 id="ttl">英語ニュース</h1><span id="demoTag" class="tag" hidden>デモ</span></header>
+<header><button id="back" hidden>‹ 戻る</button><h1 id="ttl"><span class="brand"><svg class="logo" viewBox="6 12 92 76" aria-hidden="true"><polygon class="l2" points="55,84 74,16 93,16 71,84"/><polygon class="l1" points="9,84 27,18 44,18 26,84"/><polygon class="l1" points="27,18 44,18 70,84 53,84"/></svg><span class="bn">News<em>Forge</em></span></span></h1><span id="demoTag" class="tag" hidden>デモ</span></header>
 <main id="view"></main>
 <nav id="tabs">
-  <a href="#/" data-t="home">📰<span>記事</span></a>
-  <a href="#/cards" data-t="cards">🃏<span>単語カード</span></a>
-  <a href="#/stats" data-t="stats">📈<span>記録</span></a>
-  <a href="#/settings" data-t="settings">⚙️<span>設定</span></a>
+  <a href="#/" data-t="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6.5H9V21H4.5a1 1 0 0 1-1-1z"/></svg><span>ホーム</span></a>
+  <a href="#/cards" data-t="cards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4.5h6a3.5 3.5 0 0 1 3.5 3.5v12a2.8 2.8 0 0 0-2.8-2.8H2.5z"/><path d="M21.5 4.5h-6A3.5 3.5 0 0 0 12 8v12a2.8 2.8 0 0 1 2.8-2.8h6.7z"/></svg><span>単語</span></a>
+  <a href="#/stats" data-t="stats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg><span>記録</span></a>
+  <a href="#/settings" data-t="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>設定</span></a>
 </nav>
 <div id="sheet" class="sheet" hidden><div class="sheet-bg" id="sheetBg"></div><div class="sheet-body"><div class="grab"></div><div id="sheetIn"></div></div></div>
 <div id="toast"></div>
@@ -468,8 +493,16 @@ function bgNotify() {
 
 /* ========== 画面の切り替え ========== */
 const view = $('#view');
+const IC = {
+  cal: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M16 3v4M8 3v4M3.5 10h17"/></svg>',
+  clock: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  doc: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>',
+  bars: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-6M12 20V9M18 20V4" stroke-width="3.2"/></svg>',
+  book: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4.5h6a3.5 3.5 0 0 1 3.5 3.5v12a2.8 2.8 0 0 0-2.8-2.8H2.5z"/><path d="M21.5 4.5h-6A3.5 3.5 0 0 0 12 8v12a2.8 2.8 0 0 1 2.8-2.8h6.7z"/></svg>'
+};
+const BRAND_HTML = $('#ttl').innerHTML;
 function setHead(title, back) {
-  $('#ttl').textContent = title;
+  if (title === 'NewsForge') $('#ttl').innerHTML = BRAND_HTML; else $('#ttl').textContent = title;
   $('#back').hidden = !back;
   $('#back').onclick = () => { if (typeof back === 'function') back(); else if (back === true) history.back(); else location.hash = back; };
 }
@@ -497,11 +530,11 @@ const dueCards = () => Object.values(store.get('cards', {})).filter(c => (c.due 
 
 /* ========== ホーム ========== */
 async function showHome(id, force) {
-  setTab('home'); setHead('英語ニュース');
+  setTab('home'); setHead('NewsForge');
   if (!hasKeys()) return showWelcome();
   const due = dueCards().length;
   view.innerHTML = `${due ? `<a class="duebar" href="#/cards"><span>🃏 今日の単語カード <b>${due}語</b></span><span>復習する ›</span></a>` : ''}
-  <div class="row" style="justify-content:space-between;margin-top:6px"><div class="h2" style="margin:8px 0">${jpDate(today())}のニュース</div><button class="btn small ghost" id="swap">入れ替える</button></div>
+  <div class="row" style="justify-content:space-between;margin-top:6px"><div class="h2" style="margin:8px 0">${IC.cal}${jpDate(today())}のニュース</div><button class="btn small ghost" id="swap">入れ替える</button></div>
   <div id="bgline" class="note" style="margin:-2px 0 4px"></div>
   <div id="list"><div class="status"><div class="spin"></div>記事を集めています…</div></div><div id="old"></div>`;
   $('#swap').onclick = () => { if (confirm('まだ読んでいない記事を新しい記事に入れ替えますか？')) showHome(routeId, true); };
@@ -522,10 +555,10 @@ async function showHome(id, force) {
   const past = Object.keys(days).filter(d => d < today()).sort().reverse();
   if (past.length) $('#old').innerHTML = `<details><summary>これまでの記事</summary><div class="old">${past.map(d => `<div class="note" style="margin-top:10px">${jpDate(d)}</div>` + days[d].map(getArt).filter(Boolean).map(a => `<a href="#/a/${encodeURIComponent(a.id)}">${a.readAt ? '✓ ' : ''}${esc(a.titleJa || a.title)}${a.quiz ? ` <span class="note">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}</a>`).join('')).join('')}</div></details>`;
 }
-function artCard(a) {
+function artCard(a, i) {
   const min = Math.max(1, Math.round(a.wc / 150));
-  return `<a class="acard" href="#/a/${encodeURIComponent(a.id)}"><div class="sec">${esc(a.secName || a.sec)}</div><h3>${esc(a.title)}</h3>${a.titleJa ? `<div class="tja">${esc(a.titleJa)}</div>` : ''}<p>${esc(a.trail)}</p>
-  <div class="badges"><span class="badge">${a.wc}語・約${min}分</span>${a.tr && a.study ? '<span class="badge">和訳・テスト準備OK</span>' : ''}${a.readAt ? '<span class="badge ok">読んだ ✓</span>' : ''}${a.quiz ? `<span class="badge ok">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}</div></a>`;
+  return `<a class="acard${i === 0 ? ' hero' : ''}" href="#/a/${encodeURIComponent(a.id)}"><div class="sec">${esc(a.secName || a.sec)}</div><h3>${esc(a.title)}</h3>${a.titleJa ? `<div class="tja">${esc(a.titleJa)}</div>` : ''}<p>${esc(a.trail)}</p>
+  <div class="badges"><span class="mt">${IC.clock}約${min}分</span><span class="mt">${IC.doc}${a.wc}語</span>${a.tr && a.study ? '<span class="badge">和訳・テスト準備OK</span>' : ''}${a.readAt ? '<span class="badge ok">読んだ ✓</span>' : ''}${a.quiz ? `<span class="badge ok">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}</div></a>`;
 }
 function showWelcome() {
   view.innerHTML = `<div class="panel"><div class="h2" style="margin-top:0">ようこそ</div>
@@ -577,10 +610,10 @@ async function showArticle(aid, id) {
   try { a = await ensureBody(a); } catch (e) { if (!live(id)) return; view.innerHTML = errBox(e, 'retry'); $('#retry').onclick = () => showArticle(aid, routeId); return; }
   if (!live(id)) return;
   const d = new Date(a.date);
-  view.innerHTML = `<div class="meta">${esc(a.secName || a.sec)}・${isNaN(d) ? '' : d.toLocaleDateString('ja-JP')}</div>
-  <h2 class="headline">${esc(a.title)}</h2><div class="by">${esc(a.by)}</div>
+  view.innerHTML = `<div class="meta"><span class="secp">${esc(a.secName || a.sec)}</span>　${isNaN(d) ? '' : d.toLocaleDateString('ja-JP')}</div>
+  <h2 class="headline">${esc(a.title)}</h2><div class="by">${[a.by, 'The Guardian', a.wc ? '約' + Math.max(1, Math.round(a.wc / 150)) + '分' : '', a.wc ? a.wc + '語' : ''].filter(Boolean).map(esc).join('<span>・</span>')}</div>
   <div class="tools"><button class="btn small ghost" id="allTr">和訳をすべて表示</button><span class="prep" id="prep"></span></div>
-  <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。点線の単語は特に覚えたい単語です。</p>
+  <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。色のついた単語は特に覚えたい単語です。</p>
   <div id="paras">${a.paras.map((p, i) => `<div class="para" data-p="${i}"><p>${renderPara(p, a.study?.vocab)}</p><button class="trb" data-p="${i}">訳</button><div class="tr" hidden></div></div>`).join('')}</div>
   <div id="end" style="margin-top:10px"><button class="btn wide" id="toQuiz">小テストを受ける</button></div>
   <div class="src">記事: The Guardian（Guardian Open Platform）<br><a href="${esc(a.url)}" target="_blank" rel="noopener">The Guardianで元の記事を開く</a><br>記事の本文は端末に24時間だけ保存されます。</div>`;
@@ -793,7 +826,7 @@ function session(keys) {
     view.innerHTML = `<div class="prog">${i + 1} / ${keys.length}</div>
     <div class="deck"><div class="fcard" id="fc"><div class="stamp ok">分かった</div><div class="stamp ng">分からない</div>
       <div id="face"><div class="big">${esc(c.w)}</div><div style="margin-top:10px">${spk(c.w)}</div>${c.ipa ? `<div class="note">${esc(c.ipa)}</div>` : ''}<div class="hint">意味を思い浮かべてから、タップで答えを確認</div></div></div></div>
-    <div class="swb"><button class="btn ng" id="bNg">← 分からない</button><button class="btn ok" id="bOk">分かった →</button></div>
+    <div class="swb"><button class="btn ng" id="bNg">✕ 分からない</button><button class="btn ok" id="bOk">◯ 分かった</button></div>
     <p class="note" style="text-align:center">分かったら右へ、分からなかったら左へスワイプ</p>`;
     const fc = $('#fc');
     let flipped = false;
@@ -859,11 +892,12 @@ function showStats() {
   const days14 = Array.from({ length: 14 }, (_, k) => dayAdd(today(), k - 13));
   const val = d => { const x = log[d] || {}; return (x.cr || 0) + (x.cl || 0) + (x.read || 0) * 10 + (x.qt || 0) * 2; };
   const max = Math.max(1, ...days14.map(val));
-  view.innerHTML = `<div class="panel" style="text-align:center"><div class="streak">🔥 ${s}日</div><div class="note">連続で勉強した日数${act(today()) ? '' : '（今日はまだ）'}</div></div>
+  view.innerHTML = `<div class="tiles"><div class="tile"><div class="ti">🔥</div><b>${s}<small>日</small></b><span>連続学習</span></div><div class="tile"><div class="ti">${IC.bars}</div><b>${tot.read || 0}</b><span>読んだ記事</span></div><div class="tile"><div class="ti">${IC.book}</div><b>${cards.filter(c => (c.level || 0) >= 3).length}</b><span>覚えた単語</span></div></div>
+  ${act(today()) ? '' : '<p class="note" style="text-align:center;margin:-4px 0 0">今日はまだ勉強していません</p>'}
   <div class="h2">今日</div>
   <div class="grid"><div class="cell"><b>${t.read || 0}</b><span>読んだ記事</span></div><div class="cell"><b>${(t.cr || 0) + (t.cl || 0)}</b><span>復習したカード</span></div>
   <div class="cell"><b>${t.qt ? Math.round((t.qc || 0) / t.qt * 100) + '%' : '—'}</b><span>小テストの正答率</span></div><div class="cell"><b>${t.add || 0}</b><span>追加した単語</span></div></div>
-  <div class="h2">この2週間</div>
+  <div class="h2">学習の推移（2週間）</div>
   <div class="panel"><div class="bars">${days14.map(d => { const v = val(d); return `<div title="${d}">${(log[d]?.read) ? '📰' : ''}<i class="${v ? '' : 'zero'}" style="height:${Math.round(v / max * 90)}%"></i>${+d.slice(8)}</div>`; }).join('')}</div>
   <p class="note" style="margin:6px 0 0">棒の高さは学習量（記事・テスト・カード）。📰は記事を読んだ日。</p></div>
   <div class="h2">これまで</div>
