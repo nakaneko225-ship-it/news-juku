@@ -1,6 +1,54 @@
 {
- "updated": 1798160369955,
+ "updated": 1798160758778,
  "items": [
+  {
+   "id": "c5ae249dfafa",
+   "genre": "社会",
+   "title": "不適切行為どこから 迷う保育現場",
+   "origTitle": "不適切行為どこから 迷う保育現場",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607526?source=rss",
+   "date": "2026-12-25T01:02:48.000Z",
+   "collectedAt": 1798160758778,
+   "gist": "こども性暴力防止法が12月25日に施行され、現場では不適切行為の判断に迷う声が約7割に上る。",
+   "level": "ふつう"
+  },
+  {
+   "id": "63f8c82e4fb3",
+   "genre": "社会",
+   "title": "一般会計歳出151.7兆円 閣議決定",
+   "origTitle": "一般会計歳出151.7兆円 閣議決定",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607527?source=rss",
+   "date": "2026-12-25T01:02:23.000Z",
+   "collectedAt": 1798160758778,
+   "gist": "政府が2027年度予算案を閣議決定し、一般会計歳出が過去最大となった。",
+   "level": "むずかしい"
+  },
+  {
+   "id": "1ce4c512ba8f",
+   "genre": "科学・環境",
+   "title": "紅白歌合戦の曲順発表 紅白それぞれ最後は…",
+   "origTitle": "紅白歌合戦の曲順発表 紅白それぞれ最後は…",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261225de97273",
+   "date": "2026-12-25T01:01:41.000Z",
+   "collectedAt": 1798160758778,
+   "gist": "大みそかに放送されるNHK紅白歌合戦の曲順が25日に発表されました。",
+   "level": "ふつう"
+  },
+  {
+   "id": "fe3af7d86d7d",
+   "genre": "社会",
+   "title": "岐阜 元御嵩町長 柳川喜郎さん死去 町長襲撃事件で被害",
+   "origTitle": "岐阜 元御嵩町長 柳川喜郎さん死去 町長襲撃事件で被害",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261224de96824",
+   "date": "2026-12-24T05:34:00.000Z",
+   "collectedAt": 1798160758778,
+   "gist": "岐阜県御嵩町の元町長で産業廃棄物処分場をめぐり襲撃された柳川喜郎さんが死去した。",
+   "level": "ふつう"
+  },
   {
    "id": "c3175c7f8661",
    "genre": "政治",
