@@ -1,0 +1,27 @@
+name: NewsForge 毎晩の通知
+
+on:
+  schedule:
+    # 毎日 20:50 JST（GitHubの混み具合で少し遅れるので、21時ごろに届く）
+    - cron: '50 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 通知を送る
+        run: |
+          if [ -z "$EIGO_PUSH_CONFIG" ]; then echo "EIGO_PUSH_CONFIG が未登録なので通知しない"; exit 0; fi
+          npm install --silent --no-audit --no-fund --prefix /tmp/wp web-push@3.6.7
+          WEBPUSH_DIR=/tmp/wp/node_modules node scripts/eigo-remind.mjs
+        env:
+          EIGO_PUSH_CONFIG: ${{ secrets.EIGO_PUSH_CONFIG }}

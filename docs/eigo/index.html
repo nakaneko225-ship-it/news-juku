@@ -186,6 +186,38 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .bars i.zero{background:var(--line)}
 ol.steps{padding-left:20px;margin:6px 0}
 ol.steps li{margin:6px 0}
+.gpanel{padding:14px 16px}
+.gtop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.gfire{font-weight:800;font-size:20px}.gfire small{font-size:13px;font-weight:700;margin-left:2px;color:var(--sub)}
+.glv{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--acc);font-size:14px}
+.xpbar{width:90px;height:8px;border-radius:99px;background:var(--soft);overflow:hidden;display:inline-block}
+.xpbar.wide{width:100%;display:block;margin-top:10px;height:10px}
+.xpbar i{display:block;height:100%;background:var(--acc2);border-radius:99px}
+.gline{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;font-size:14px}
+.gchip{background:var(--soft);color:var(--acc);border-radius:999px;padding:3px 10px;font-weight:600;font-size:13px}
+.gchip.ok{background:transparent;border:1px solid var(--ok);color:var(--ok)}
+.gdone{color:var(--ok);font-weight:800}
+.mlist{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
+.mlist li{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.mlist li.ok{color:var(--sub);text-decoration:line-through}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-size:13px}
+.cal b{font-size:11px;color:var(--sub);font-weight:600}
+.cal span{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:9px;color:var(--sub)}
+.cal span.met{background:var(--acc);color:var(--accInk);font-weight:700}
+.cal span.act{background:var(--soft);color:var(--acc)}
+.cal span.fz{background:var(--soft)}
+.cal span.now{outline:2px solid var(--acc2);outline-offset:-2px}
+.calnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.bdg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.bdg div{text-align:center;font-size:11px;color:var(--ink);padding:8px 2px;border-radius:12px;background:var(--soft);line-height:1.3}
+.bdg div i{display:block;font-style:normal;font-size:26px;margin-bottom:2px}
+.bdg div.no{opacity:.35;filter:grayscale(1)}
+.cele{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.85);background:var(--card);color:var(--ink);border-radius:20px;padding:18px 26px;box-shadow:0 10px 40px rgba(0,0,0,.25);text-align:center;z-index:31;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;max-width:80vw}
+.cele.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.cele i{font-style:normal;font-size:44px;display:block}
+.cele b{font-size:18px;display:block;margin-top:4px}
+.cele span{font-size:13px;color:var(--sub);display:block;margin-top:2px}
+#confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:30}
 #toast{position:fixed;font-weight:600;left:50%;bottom:calc(var(--tabs) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 #toast.on{opacity:1}
 </style>
@@ -226,7 +258,189 @@ const today = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0
 const dayAdd = (d, n) => today(Date.parse(d + 'T00:00:00+09:00') + n * DAY);
 const jpDate = d => { const [, m, dd] = d.split('-'); return `${+m}月${+dd}日`; };
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
-function bump(f, n = 1) { const log = store.get('log', {}); const d = today(); (log[d] ||= {}); log[d][f] = (log[d][f] || 0) + n; store.set('log', log); }
+function bump(f, n = 1) { const log = store.get('log', {}); const d = today(); (log[d] ||= {}); log[d][f] = (log[d][f] || 0) + n; store.set('log', log); progressCheck(); }
+function bumpMax(f, v) { const log = store.get('log', {}); const d = today(); (log[d] ||= {}); log[d][f] = Math.max(log[d][f] || 0, v); store.set('log', log); progressCheck(); }
+/* ========== 続ける仕組み（最低ライン・お守り・ミッション・XP・バッジ・カレンダー） ========== */
+const GOAL_DEF = { read: 1, cards: 10 };
+const goal = () => ({ ...GOAL_DEF, ...store.get('goal', {}) });
+const actOf = x => { x = x || {}; return (x.read || 0) + (x.quiz || 0) + (x.cr || 0) + (x.cl || 0) + (x.add || 0); };
+const cardsOf = x => ((x || {}).cr || 0) + ((x || {}).cl || 0);
+// この仕組みを入れた日より前は、今まで通り「何か1つやった日」を連続に数える（記録を引き継ぐため）
+function goalSince() { let s = store.get('goalSince'); if (!s) { s = today(); store.set('goalSince', s); } return s; }
+const weekKey = d => { const w = new Date(d + 'T12:00:00Z').getUTCDay(); return dayAdd(d, -((w + 6) % 7)); };
+function goalNow(x = store.get('log', {})[today()]) {
+  const g = goal(); x = x || {};
+  const r = Math.min(x.read || 0, g.read), c = Math.min(cardsOf(x), g.cards);
+  const cardsOk = cardsOf(x) >= g.cards || !dueCards().length;
+  return { g, r, c, cardsOk, readOk: (x.read || 0) >= g.read, met: actOf(x) > 0 && (x.read || 0) >= g.read && cardsOk };
+}
+function dayMet(d, log, gs) {
+  if (d < gs) return actOf(log[d]) > 0;
+  if (d === today()) return !!log[d]?.gm || goalNow(log[d]).met;
+  return !!log[d]?.gm;
+}
+function streakInfo(persist = true) {
+  const log = store.get('log', {}), gs = goalSince(), td = today();
+  const stored = store.get('freezes', []).filter(d => d > dayAdd(td, -70));
+  const used = new Set(stored), wk = new Set(stored.map(weekKey));
+  const todayMet = dayMet(td, log, gs);
+  let s = 0, d = dayAdd(td, -1), pend = [];
+  const first = Object.keys(log).sort()[0] || td;
+  const added = [];
+  while (d >= first) {
+    if (dayMet(d, log, gs)) { s++; for (const x of pend) if (!used.has(x)) { used.add(x); added.push(x); } pend = []; }
+    else if (used.has(d)) pend.push(d);
+    else if (!wk.has(weekKey(d))) { pend.push(d); wk.add(weekKey(d)); }
+    else break;
+    d = dayAdd(d, -1);
+  }
+  if (persist && added.length) store.set('freezes', [...used].filter(x => x > dayAdd(td, -70)).sort());
+  const fNow = (persist && added.length ? [...used] : stored);
+  const base = s, cur = s + (todayMet ? 1 : 0);
+  const best = Math.max(store.get('bestStreak', 0), cur);
+  if (persist && best !== store.get('bestStreak', 0)) store.set('bestStreak', best);
+  return { cur, base, todayMet, best, added, freezeLeft: fNow.some(x => weekKey(x) === weekKey(td)) ? 0 : 1, frozen: new Set(fNow) };
+}
+const MISSIONS = [
+  { id: 'read1', t: '記事を1本読む', ok: x => (x.read || 0) >= 1 },
+  { id: 'read2', t: '記事を2本読む', ok: x => (x.read || 0) >= 2 },
+  { id: 'kw3', t: '緑の単語（覚えた単語）を3つタップする', ok: x => (x.kw || 0) >= 3, need: n => n >= 8 },
+  { id: 'pt2', t: '文法・表現の解説を2つ見る', ok: x => (x.pt || 0) >= 2 },
+  { id: 'q80', t: '小テストで8割以上をとる', ok: x => (x.qb || 0) >= 80 },
+  { id: 'c20', t: '単語カードを20枚めくる', ok: x => cardsOf(x) >= 20, need: n => n >= 20 },
+  { id: 'add3', t: '新しい単語を3つカードに追加する', ok: x => (x.add || 0) >= 3 },
+  { id: 'tts', t: '記事を読み上げで聞く', ok: x => (x.tts || 0) >= 1 },
+  { id: 'wt5', t: '単語をタップして意味を5つ調べる', ok: x => (x.wt || 0) >= 5 }
+];
+function todayMissions() {
+  const td = today(); let m = store.get('missions');
+  if (!m || m.d !== td) {
+    const n = Object.keys(store.get('cards', {})).length;
+    let h = 0; for (const ch of td) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const pool = MISSIONS.filter(x => !x.need || x.need(n)).map(x => x.id), ids = [];
+    while (ids.length < 3 && pool.length) { h = (h * 1103515245 + 12345) >>> 0; const k = pool.splice(h % pool.length, 1)[0]; if (!(k === 'read2' && ids.includes('read1')) && !(k === 'read1' && ids.includes('read2'))) ids.push(k); }
+    m = { d: td, ids }; store.set('missions', m);
+  }
+  return m.ids.map(id => MISSIONS.find(x => x.id === id)).filter(Boolean);
+}
+const XP = { read: 30, quiz: 20, qc: 2, card: 2, add: 5, ms: 15, gm: 20 };
+const xpOfDay = x => { x = x || {}; return (x.read || 0) * XP.read + (x.quiz || 0) * XP.quiz + (x.qc || 0) * XP.qc + cardsOf(x) * XP.card + (x.add || 0) * XP.add + (x.ms || []).length * XP.ms + (x.gm ? XP.gm : 0); };
+const xpTotal = () => Object.values(store.get('log', {})).reduce((a, x) => a + xpOfDay(x), 0);
+function levelOf(xp) { let L = 1, need = 100, rest = xp; while (rest >= need) { rest -= need; L++; need = 100 + (L - 1) * 50; } return { L, rest, need }; }
+const BADGES = [
+  { id: 'r1', ic: '📰', t: 'はじめての記事', ok: c => c.read >= 1 },
+  { id: 's3', ic: '🔥', t: '3日連続', ok: c => c.best >= 3 },
+  { id: 's7', ic: '🔥', t: '7日連続', ok: c => c.best >= 7 },
+  { id: 's30', ic: '🏅', t: '30日連続', ok: c => c.best >= 30 },
+  { id: 's100', ic: '🏆', t: '100日連続', ok: c => c.best >= 100 },
+  { id: 'r10', ic: '📚', t: '記事10本', ok: c => c.read >= 10 },
+  { id: 'r50', ic: '📚', t: '記事50本', ok: c => c.read >= 50 },
+  { id: 'r100', ic: '🗞️', t: '記事100本', ok: c => c.read >= 100 },
+  { id: 'q100', ic: '💯', t: '小テスト満点', ok: c => c.perfect },
+  { id: 'k50', ic: '🧠', t: '覚えた単語50', ok: c => c.known >= 50 },
+  { id: 'k200', ic: '🧠', t: '覚えた単語200', ok: c => c.known >= 200 },
+  { id: 'm10', ic: '🎯', t: 'ミッション10個', ok: c => c.ms >= 10 },
+  { id: 'l5', ic: '⭐', t: 'レベル5', ok: c => c.L >= 5 },
+  { id: 'l10', ic: '🌟', t: 'レベル10', ok: c => c.L >= 10 },
+  { id: 'fz', ic: '🛡️', t: 'お守りで記録を守った', ok: c => c.fz >= 1 }
+];
+function badgeCtx(st) {
+  const log = store.get('log', {}), xs = Object.values(log);
+  const cards = Object.values(store.get('cards', {}));
+  return {
+    read: xs.reduce((a, x) => a + (x.read || 0), 0), best: st.best, ms: xs.reduce((a, x) => a + (x.ms || []).length, 0),
+    perfect: xs.some(x => (x.qb || 0) >= 100) || store.keys().some(k => { if (!k.startsWith('a.')) return false; const q = store.get(k)?.quiz; return q && q.total && q.score === q.total; }),
+    known: cards.filter(c => (c.level || 0) >= 3).length, L: levelOf(xpTotal()).L, fz: store.get('freezes', []).length
+  };
+}
+/* お祝いの演出（紙吹雪＋まん中の表示）。いくつか重なったら順番に出す */
+const celeQ = []; let celeOn = false;
+function celebrate(ic, title, sub, big) { celeQ.push({ ic, title, sub, big }); if (!celeOn) celeNext(); }
+function celeNext() {
+  const c = celeQ.shift(); if (!c) { celeOn = false; return; }
+  celeOn = true;
+  let el = $('#cele'); if (!el) { el = document.createElement('div'); el.id = 'cele'; el.className = 'cele'; document.body.appendChild(el); }
+  el.innerHTML = `<i>${c.ic}</i><b>${esc(c.title)}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}`;
+  requestAnimationFrame(() => el.classList.add('on'));
+  if (c.big) confetti();
+  try { navigator.vibrate?.(30); } catch {}
+  setTimeout(() => { el.classList.remove('on'); setTimeout(celeNext, 300); }, c.big ? 2200 : 1600);
+}
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.createElement('canvas'); cv.id = 'confetti'; document.body.appendChild(cv);
+  const dpr = devicePixelRatio || 1, W = innerWidth, H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  const cols = ['#173a73', '#3d72d6', '#f2b705', '#1f8a4c', '#e4572e', '#9ab8ec'];
+  const ps = Array.from({ length: 110 }, () => ({ x: W / 2 + (Math.random() - .5) * 60, y: H * .38, vx: (Math.random() - .5) * 9, vy: -Math.random() * 11 - 3, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, w: 6 + Math.random() * 5, h: 9 + Math.random() * 6, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const t0 = performance.now();
+  const step = t => {
+    const k = (t - t0) / 1900; ctx.clearRect(0, 0, W, H);
+    for (const p of ps) { p.vy += .32; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2))); ctx.restore(); }
+    if (k < 1) requestAnimationFrame(step); else cv.remove();
+  };
+  requestAnimationFrame(step);
+}
+/* 記録が増えるたびに、目標・ミッション・レベル・バッジを確かめてお祝いする */
+let pcT = 0;
+function progressCheck() { clearTimeout(pcT); pcT = setTimeout(progressRun, 60); }
+function progressRun() {
+  const td = today(), log = store.get('log', {}), x = (log[td] ||= {});
+  let changed = false;
+  const lv0 = levelOf(xpTotal()).L;
+  const gn = goalNow(x);
+  const gmNew = gn.met && !x.gm && actOf(x) > 0;
+  if (gmNew) { x.gm = 1; changed = true; }
+  const msNew = [];
+  if (actOf(x) > 0 || x.kw || x.pt || x.tts || x.wt) for (const m of todayMissions()) if (!(x.ms || []).includes(m.id) && m.ok(x)) { (x.ms ||= []).push(m.id); msNew.push(m); changed = true; }
+  if (changed) store.set('log', log);
+  const st = streakInfo();
+  if (gmNew) celebrate('🔥', '今日の目標クリア！', `連続${st.cur}日`, true);
+  for (const m of msNew) celebrate('🎯', 'ミッション達成', `${m.t}（+${XP.ms}XP）`);
+  if (st.added.length) celebrate('🛡️', 'お守りで連続記録を守りました', st.added.map(jpDate).join('・') + 'を休みにしました');
+  const lv = levelOf(xpTotal()).L, seen = store.get('lvSeen');
+  if (seen == null) store.set('lvSeen', lv);
+  else if (lv > seen) { store.set('lvSeen', lv); celebrate('⭐', `レベル${lv}になりました`, '', true); }
+  else if (lv0 > seen) store.set('lvSeen', lv0);
+  const have = store.get('badges'), ctx = badgeCtx(st), earned = BADGES.filter(b => b.ok(ctx));
+  if (!have) store.set('badges', Object.fromEntries(earned.map(b => [b.id, td]))); // はじめては、これまでの分を黙ってつける
+  else { const nb = earned.filter(b => !have[b.id]); if (nb.length) { nb.forEach(b => { have[b.id] = td; celebrate(b.ic, 'バッジを手に入れました', b.t, true); }); store.set('badges', have); } }
+  pushState(st, gn);
+  document.querySelectorAll('[data-goalbox]').forEach(el => { el.outerHTML = goalBoxHTML(); });
+}
+/* 夜の通知が「今日やったか」を見られるよう、iPhoneの中に今日の状態を置いておく（通知係が読む） */
+function pushState(st, gn) {
+  if (P !== 'eg.' || !('indexedDB' in window)) return;
+  try {
+    const rq = indexedDB.open('newsforge', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onsuccess = () => { const db = rq.result; const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ d: today(), met: st.todayMet, cur: st.cur, base: st.base, r: gn.r, rg: gn.g.read, c: gn.c, cg: gn.g.cards }, 'state'); tx.oncomplete = () => db.close(); };
+  } catch {}
+}
+function goalBoxHTML() {
+  const st = streakInfo(false), gn = goalNow(), lv = levelOf(xpTotal()), x = store.get('log', {})[today()] || {};
+  const ms = todayMissions(), done = x.ms || [];
+  const chip = (ok, t) => `<span class="gchip${ok ? ' ok' : ''}">${ok ? '✓ ' : ''}${t}</span>`;
+  return `<div class="panel gpanel" data-goalbox>
+  <div class="gtop"><span class="gfire">🔥 ${st.cur}<small>日連続</small></span><span class="glv">Lv.${lv.L}<span class="xpbar"><i style="width:${Math.round(lv.rest / lv.need * 100)}%"></i></span></span></div>
+  <div class="gline"><b>今日の目標</b>${gn.g.read ? chip(gn.readOk, `記事 ${gn.r}/${gn.g.read}`) : ''}${gn.g.cards ? chip(gn.cardsOk, cardsOf(x) >= gn.g.cards || dueCards().length ? `カード ${gn.c}/${gn.g.cards}` : 'カード 復習なし') : ''}${gn.met ? '<span class="gdone">クリア！</span>' : ''}</div>
+  <ul class="mlist">${ms.map(m => `<li class="${done.includes(m.id) ? 'ok' : ''}"><span>${done.includes(m.id) ? '✅' : '🎯'}</span>${esc(m.t)}</li>`).join('')}</ul>
+  <div class="note" style="margin:8px 0 0">🛡️ お守り：今週${st.freezeLeft ? 'あと1回（休んだ日を1日だけ自動で守ります）' : 'は使用済み'}</div></div>`;
+}
+function calHTML(st) {
+  const log = store.get('log', {}), gs = goalSince(), td = today();
+  const ym = store.get('calM') || td.slice(0, 7), [y, m] = ym.split('-').map(Number);
+  const first = `${ym}-01`, n = new Date(y, m, 0).getDate(), lead = (new Date(first + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  let h = '月火水木金土日'.split('').map(w => `<b>${w}</b>`).join('') + '<span></span>'.repeat(lead);
+  for (let k = 1; k <= n; k++) {
+    const d = `${ym}-${String(k).padStart(2, '0')}`;
+    const cls = d > td ? '' : dayMet(d, log, gs) ? 'met' : st.frozen.has(d) ? 'fz' : actOf(log[d]) ? 'act' : '';
+    h += `<span class="${cls}${d === td ? ' now' : ''}">${st.frozen.has(d) && !dayMet(d, log, gs) ? '🛡️' : k}</span>`;
+  }
+  return `<div class="calnav"><button class="btn small ghost" data-cal="-1">‹</button><b>${y}年${m}月</b><button class="btn small ghost" data-cal="1"${ym >= td.slice(0, 7) ? ' disabled' : ''}>›</button></div><div class="cal">${h}</div>
+  <p class="note" style="margin:8px 0 0">濃い色＝目標クリア、うすい色＝少しだけ勉強、🛡️＝お守りで守った日</p>`;
+}
+
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const akey = id => 'a.' + id;
 const getArt = id => store.get(akey(id));
@@ -620,7 +834,7 @@ async function showHome(id, force) {
   setTab('home'); setHead('NewsForge');
   if (!hasKeys()) return showWelcome();
   const due = dueCards().length;
-  view.innerHTML = `${due ? `<a class="duebar" href="#/cards"><span>🃏 今日の単語カード <b>${due}語</b></span><span>復習する ›</span></a>` : ''}
+  view.innerHTML = `${goalBoxHTML()}${due ? `<a class="duebar" href="#/cards"><span>🃏 今日の単語カード <b>${due}語</b></span><span>復習する ›</span></a>` : ''}
   <div class="row" style="justify-content:space-between;margin-top:6px"><div class="h2" style="margin:8px 0">${IC.cal}${jpDate(today())}のニュース</div><button class="btn small ghost" id="swap">入れ替える</button></div>
   <div id="bgline" class="note" style="margin:-2px 0 4px"></div>
   <div id="list"><div class="status"><div class="spin"></div>記事を集めています…</div></div><div id="bml"></div><div id="old"></div>`;
@@ -835,7 +1049,7 @@ async function showArticle(aid, id) {
   $('#rdBtn').onclick = () => {
     if (!('speechSynthesis' in window)) return toast('この端末では読み上げが使えません');
     if (rdOn) return rdStop();
-    rdTok++; speechSynthesis.cancel(); rdOn = true; $('#rdBtn').textContent = '■ 止める'; rdPlay(rdIdx);
+    rdTok++; speechSynthesis.cancel(); rdOn = true; bump('tts'); $('#rdBtn').textContent = '■ 止める'; rdPlay(rdIdx);
   };
   window.rdStopNow = () => { if (rdOn) rdStop(); };
   $('#rdRate').onchange = () => { store.set('readRate', +$('#rdRate').value); if (rdOn) { rdTok++; speechSynthesis.cancel(); rdPlay(rdIdx); } };
@@ -857,6 +1071,7 @@ async function openWord(a, el) {
   const sentence = sentenceAt(text, +el.dataset.i);
   const surface = el.textContent;
   const req = ++sheetReq;
+  bump('wt'); if (el.classList.contains('k')) bump('kw');
   let entry, ctxWord = surface;
   if (el.dataset.v != null && a.study?.vocab?.[+el.dataset.v]) { entry = a.study.vocab[+el.dataset.v]; ctxWord = entry.w; }
   const lw = surface.toLowerCase(), lb = lw.replace(/['’]s$/, '');
@@ -906,6 +1121,7 @@ function pointBody(p, ctx) {
 const pointKey = p => 'p:' + String(p.title || p.text).toLowerCase().trim();
 function openPoint(a, k, el) {
   const p = a.study.points[k]; if (!p) return;
+  bump('pt');
   document.querySelectorAll('.w.sel').forEach(x => x.classList.remove('sel'));
   if (el) el.classList.add('sel');
   const para = a.paras.find(t => t.toLowerCase().includes(String(p.text).toLowerCase())) || '';
@@ -988,7 +1204,7 @@ async function showQuiz(aid, id) {
   const finish = () => {
     const cur = getArt(aid) || a;
     cur.quiz = { score, total: qs.length, at: Date.now() }; cur.readAt ||= Date.now(); saveArt(cur);
-    bump('quiz'); bump('qc', score); bump('qt', qs.length);
+    bump('quiz'); bump('qc', score); bump('qt', qs.length); bumpMax('qb', Math.round(score / qs.length * 100));
     const added = [];
     for (const q of missed) {
       const w = q.w || ((q.q.match(/[“"]([^”"]+)[”"]/) || [])[1]) || '';
@@ -1115,9 +1331,7 @@ function showStats() {
   setTab('stats'); setHead('学習の記録');
   const log = store.get('log', {});
   const act = d => { const x = log[d] || {}; return (x.read || 0) + (x.quiz || 0) + (x.cr || 0) + (x.cl || 0) + (x.add || 0); };
-  let s = 0, d = today();
-  if (!act(d)) d = dayAdd(d, -1);
-  while (act(d)) { s++; d = dayAdd(d, -1); }
+  const stk = streakInfo(), s = stk.cur, lvx = levelOf(xpTotal()), bh = store.get('badges', {});
   const t = log[today()] || {};
   const per = store.get('statsPer', 'month');
   const td = today(), first = td.slice(0, 8) + '01';
@@ -1141,7 +1355,12 @@ function showStats() {
   const rate = x => x.qt ? Math.round((x.qc || 0) / x.qt * 100) + '%' : '—';
   view.innerHTML = `<div class="seg">${[['week', '週'], ['month', '月'], ['all', '合計']].map(([k, l]) => `<button data-per="${k}" class="${per === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   <div class="tiles"><div class="tile"><div class="ti">🔥</div><b>${s}<small>日</small></b><span>連続学習</span></div><div class="tile"><div class="ti">${IC.bars}</div><b>${sum.read || 0}</b><span>読んだ記事</span></div><div class="tile"><div class="ti">${IC.book}</div><b>${cards.filter(c => (c.level || 0) >= 3).length}</b><span>覚えた単語</span></div></div>
-  ${act(td) ? '' : '<p class="note" style="text-align:center;margin:-4px 0 0">今日はまだ勉強していません</p>'}
+  ${stk.todayMet ? '' : `<p class="note" style="text-align:center;margin:-4px 0 0">${act(td) ? '今日の目標まであと少し' : '今日はまだ勉強していません'}</p>`}
+  <div class="panel"><div class="gtop"><b>レベル ${lvx.L}</b><span class="note">次のレベルまで ${lvx.need - lvx.rest} XP</span></div><div class="xpbar wide"><i style="width:${Math.round(lvx.rest / lvx.need * 100)}%"></i></div>
+  <p class="note" style="margin:8px 0 0">最長の連続記録 ${stk.best}日 ・ 記事 +30 ・ 小テスト +20 ・ カード1枚 +2 ・ ミッション +15 ・ 目標クリア +20</p></div>
+  <div class="h2">カレンダー</div><div class="panel" id="calbox">${calHTML(stk)}</div>
+  <div class="h2">バッジ（${BADGES.filter(b => bh[b.id]).length}/${BADGES.length}）</div>
+  <div class="panel"><div class="bdg">${BADGES.map(b => `<div class="${bh[b.id] ? '' : 'no'}"><i>${b.ic}</i>${esc(b.t)}</div>`).join('')}</div></div>
   <div class="h2">学習の推移（${pname}）</div>
   <div class="panel"><div class="bars${cols.length > 14 ? ' many' : ''}">${cols.map(c => `<div title="${c.k}">${c.read && cols.length <= 14 ? '📰' : ''}<i class="${c.v ? '' : 'zero'}${c.now ? ' now' : ''}" style="height:${Math.round(c.v / max * 90)}%"></i>${c.lab}</div>`).join('')}</div>
   <p class="note" style="margin:6px 0 0">棒の高さは学習量（記事・テスト・カード）。${cols.length <= 14 ? (per === 'all' ? '📰は記事を読んだ月。' : '📰は記事を読んだ日。') : ''}</p></div>
@@ -1153,6 +1372,7 @@ function showStats() {
   <div class="grid"><div class="cell"><b>${t.read || 0}</b><span>読んだ記事</span></div><div class="cell"><b>${(t.cr || 0) + (t.cl || 0)}</b><span>復習したカード</span></div>
   <div class="cell"><b>${rate(t)}</b><span>小テストの正答率</span></div><div class="cell"><b>${t.add || 0}</b><span>追加した単語</span></div></div>`;
   view.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-per]'); if (b) { store.set('statsPer', b.dataset.per); showStats(); } };
+  $('#calbox').onclick = e => { const b = e.target.closest('[data-cal]'); if (!b || b.disabled) return; const ym = store.get('calM') || today().slice(0, 7); let [y, m] = ym.split('-').map(Number); m += +b.dataset.cal; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } store.set('calM', `${y}-${String(m).padStart(2, '0')}`); $('#calbox').innerHTML = calHTML(streakInfo(false)); };
 }
 
 /* ========== 設定 ========== */
@@ -1172,6 +1392,20 @@ function showSettings() {
   <li>できたキーをコピーして、下に貼る。カードの登録はしないでください（しなければ料金はかかりません）。</li></ol>
   <input id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Geminiのキー" value="${esc(st.aiKey)}">
   <div class="row" style="margin-top:8px"><button class="btn small ghost" id="tA">つながるか確認</button><span class="note" id="rA"></span></div></div>
+  <div class="panel"><div class="h2" style="margin-top:0">1日の目標</div>
+  <p class="note" style="margin-top:0">両方そろった日が連続記録になります。低めにしておくのが続けるコツです。</p>
+  <div class="row"><label class="note">記事 <select id="gRead">${[0, 1, 2, 3].map(n => `<option value="${n}"${goal().read === n ? ' selected' : ''}>${n}本</option>`).join('')}</select></label>
+  <label class="note">単語カード <select id="gCards">${[0, 5, 10, 20, 30].map(n => `<option value="${n}"${goal().cards === n ? ' selected' : ''}>${n}枚</option>`).join('')}</select></label></div>
+  <p class="note">復習するカードがない日は、カードの分は達成あつかいです。</p></div>
+  <div class="panel"><div class="h2" style="margin-top:0">毎晩21時の通知</div>
+  <p class="note" id="pushNote" style="margin-top:0">毎晩21時ごろに知らせます。まだなら「今日の目標がまだ」、済んでいれば「今日もクリア」と中身が変わります（やった日も通知は届きます）。</p>
+  <div class="row"><button class="btn small" id="pushOn">通知をオンにする</button><button class="btn small ghost" id="pushTest" hidden>試しに鳴らす</button></div>
+  <div id="pushBox" hidden style="margin-top:10px">
+  <p class="note" style="margin:0 0 6px">最後に1つだけ。下の文字をGitHubに登録すると、その夜から通知が届きます。</p>
+  <ol class="note" style="padding-left:20px;margin:0 0 8px;line-height:1.7"><li>「この文字をコピー」を押す</li><li>GitHubのnews-jukuを開き、Settings → Secrets and variables → Actions → New repository secret</li><li>Nameに <b>EIGO_PUSH_CONFIG</b>、Secretにコピーした文字を貼って Add secret</li></ol>
+  <textarea id="pushText" rows="3" readonly aria-label="通知の登録用の文字" style="width:100%;font:inherit;font-size:12px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px"></textarea>
+  <button class="btn small ghost" id="pushCopy" style="margin-top:8px">この文字をコピー</button>
+  <p class="note">この文字は通知用の鍵なので、GitHubのシークレット以外には貼らないでください。</p></div></div>
   <div class="panel"><div class="h2" style="margin-top:0">読み上げの声</div>
   <select id="accent"><option value="gb">イギリス英語</option><option value="us">アメリカ英語</option></select>
   <select id="voice" style="margin-top:8px"></select>
@@ -1200,6 +1434,9 @@ function showSettings() {
   if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
   $('#accent').onchange = () => { fillVoices(); saveSettings({ ...settings(), accent: $('#accent').value }); };
   $('#voice').onchange = () => { saveSettings({ ...settings(), voice: $('#voice').value }); toast('声を変えました'); };
+  const saveGoal = () => { let r = +$('#gRead').value, c = +$('#gCards').value; if (!r && !c) { r = 1; $('#gRead').value = '1'; toast('どちらかは1以上にしてください'); } store.set('goal', { read: r, cards: c }); toast('目標を変えました'); progressCheck(); };
+  $('#gRead').onchange = saveGoal; $('#gCards').onchange = saveGoal;
+  pushSetup();
   $('#tryVoice').onclick = () => { const was = settings(); saveSettings({ ...was, voice: $('#voice').value, accent: $('#accent').value }); say('Good morning. Here is the news. The government announced a new plan on Monday, saying it would help households this winter.'); saveSettings(was); };
   const read = () => ({ gKey: $('#gKey').value.trim(), aiKey: $('#aiKey').value.trim(), accent: $('#accent').value, voice: $('#voice').value });
   $('#save').onclick = () => { const was = settings(); saveSettings(read()); if (was.aiKey !== read().aiKey) store.del('models'); toast('保存しました'); if (hasKeys()) setTimeout(() => location.hash = '#/', 600); };
@@ -1207,7 +1444,7 @@ function showSettings() {
   $('#tA').onclick = async () => { saveSettings(read()); store.del('models'); $('#rA').textContent = '確認中…'; try { const l = await models(); $('#rA').textContent = '✅ つながりました（' + l[0] + '）'; } catch (e) { $('#rA').textContent = '⚠️ ' + e.message; } };
   if (DEMO) $('#exitDemo').onclick = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('egd.')) localStorage.removeItem(k); localStorage.removeItem('eg.demo'); location.href = location.pathname; };
   $('#copyCode').onclick = async () => {
-    const data = { app: 'eigo-news', s: settings(), cards: store.get('cards', {}), log: store.get('log', {}) };
+    const data = { app: 'eigo-news', s: settings(), cards: store.get('cards', {}), log: store.get('log', {}), k: { goal: store.get('goal'), goalSince: store.get('goalSince'), freezes: store.get('freezes', []), bestStreak: store.get('bestStreak', 0) } };
     const code = 'EG1:' + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
     try { await navigator.clipboard.writeText(code); toast('コピーしました。移った先の設定に貼ってください'); }
     catch { $('#code').value = code; $('#code').select(); toast('下の欄のコードを長押しでコピーしてください'); }
@@ -1219,10 +1456,57 @@ function showSettings() {
       if (!confirm('キーと単語カード・記録を読み込みます。いまの単語カードと記録には足し合わせます。よろしいですか？')) return;
       if (d.s?.gKey || d.s?.aiKey) { saveSettings({ ...settings(), ...d.s }); store.del('models'); }
       store.set('cards', { ...(d.cards || {}), ...store.get('cards', {}) });
-      const log = store.get('log', {}); for (const [k, v] of Object.entries(d.log || {})) { log[k] ||= {}; for (const f in v) log[k][f] = Math.max(log[k][f] || 0, v[f]); } store.set('log', log);
+      const log = store.get('log', {}); for (const [k, v] of Object.entries(d.log || {})) { log[k] ||= {}; for (const f in v) log[k][f] = Array.isArray(v[f]) ? [...new Set([...(log[k][f] || []), ...v[f]])] : Math.max(log[k][f] || 0, v[f]); } store.set('log', log);
+      if (d.k) { if (d.k.goal) store.set('goal', d.k.goal); if (d.k.goalSince && (!store.get('goalSince') || d.k.goalSince < store.get('goalSince'))) store.set('goalSince', d.k.goalSince); store.set('freezes', [...new Set([...store.get('freezes', []), ...(d.k.freezes || [])])].sort()); store.set('bestStreak', Math.max(store.get('bestStreak', 0), d.k.bestStreak || 0)); }
       toast('読み込みました'); setTimeout(() => location.hash = '#/', 700);
     } catch { toast('このコードは読み込めませんでした'); }
   };
+}
+
+/* ========== 毎晩の通知（GitHubから送る。鍵はこのiPhoneで作り、GitHubのシークレットにだけ貼る） ========== */
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const ub64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+async function vapidKeys() {
+  let v = null; try { v = JSON.parse(localStorage.getItem('eg.push')); } catch {}
+  if (v && v.pub && v.priv) return v;
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', k.privateKey), raw = await crypto.subtle.exportKey('raw', k.publicKey);
+  v = { pub: b64u(raw), priv: jwk.d }; localStorage.setItem('eg.push', JSON.stringify(v)); return v;
+}
+function pushSetup() {
+  const note = t => $('#pushNote').textContent = t;
+  $('#pushOn').onclick = async () => {
+    if (DEMO || MOCK) return note('通知はデモでは使えません。デモを終えてから設定してください。');
+    if (!pushOK()) return note(standalone() ? 'このiPhoneでは通知が使えないようです。iOSを16.4以上にすると使えます。' : '通知は、ホーム画面に追加したNewsForgeから開いたときだけ使えます。Safariの共有ボタン →「ホーム画面に追加」で置いて、そこから開いてください。');
+    let perm; try { perm = await Notification.requestPermission(); } catch { perm = 'denied'; }
+    if (perm !== 'granted') return note('通知が許可されませんでした。iPhoneの「設定」→「通知」→「NewsForge」でオンにできます。');
+    $('#pushOn').disabled = true; note('準備しています…');
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+      const v = await vapidKeys();
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ub64(v.pub) });
+      $('#pushText').value = JSON.stringify({ v: 1, sub: sub.toJSON(), pub: v.pub, priv: v.priv });
+      $('#pushBox').hidden = false; $('#pushTest').hidden = false;
+      note('通知の許可ができました。下の手順でGitHubに登録すると完成です。');
+      progressCheck();
+    } catch (e) { note('通知の準備に失敗しました。少し待ってからもう一度押してください。（' + (e.message || e) + '）'); }
+    $('#pushOn').disabled = false;
+  };
+  $('#pushCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('#pushText').value); $('#pushCopy').textContent = 'コピーしました'; }
+    catch { $('#pushText').select(); $('#pushCopy').textContent = '上の文字を全部選んでコピーしてください'; }
+    setTimeout(() => $('#pushCopy').textContent = 'この文字をコピー', 3000);
+  };
+  $('#pushTest').onclick = async () => {
+    try { const reg = await navigator.serviceWorker.ready; const st = streakInfo(false); await reg.showNotification(st.todayMet ? `今日もクリア 🔥${st.cur}日` : '今日の目標がまだです', { body: st.todayMet ? 'この調子。明日も記事1本から。' : `連続${st.base}日を守ろう。今夜のうちに少しだけ。`, icon: 'icon-180.png', tag: 'test' }); }
+    catch { note('試しの通知を出せませんでした。'); }
+  };
+  if ('serviceWorker' in navigator && !DEMO && !MOCK) navigator.serviceWorker.getRegistration().then(async reg => {
+    if (reg && window.Notification && Notification.permission === 'granted' && await reg.pushManager?.getSubscription()) { $('#pushOn').textContent = '登録の文字をもう一度出す'; $('#pushTest').hidden = false; note('通知はオンです。GitHubに EIGO_PUSH_CONFIG を登録していれば、毎晩21時ごろに届きます。'); }
+  }).catch(() => {});
 }
 
 /* ========== デモ用のサンプル（このアプリ用に書いた架空の記事） ========== */
@@ -1341,7 +1625,10 @@ if (MOCK) {
 $('#demoTag').hidden = !DEMO && !MOCK; if (MOCK) $('#demoTag').textContent = '確認用';
 prune();
 if (hasKeys()) syncDict();
+goalSince();
 route();
+setTimeout(progressCheck, 800);
+if ('serviceWorker' in navigator && !DEMO && !MOCK && window.Notification && Notification.permission === 'granted') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
