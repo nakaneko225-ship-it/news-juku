@@ -242,6 +242,7 @@ const spk = (t, small) => `<button class="spk${small ? ' s' : ''}" data-say="${e
 /* ========== Guardian ========== */
 const G = 'https://content.guardianapis.com';
 const GF = 'headline,trailText,byline,wordcount,body,thumbnail';
+const NEWS_SEC = new Set(['world', 'us-news', 'uk-news', 'australia-news', 'business', 'technology', 'science', 'environment', 'politics', 'global-development', 'money', 'education', 'society', 'media']);
 const SKIP_SEC = new Set(['commentisfree', 'crosswords', 'info', 'membership', 'theguardian', 'help', 'about', 'games']);
 async function gget(path, params) {
   const key = settings().gKey;
@@ -291,7 +292,7 @@ async function fetchToday(force) {
       if (picked.length >= 5) break;
       if (seen.has(c.id) || (c.type && c.type !== 'article') || SKIP_SEC.has(c.sectionId)) continue;
       const f = c.fields || {}, wc = +f.wordcount || 0;
-      if (!loose && (wc < 250 || wc > 2200 || (per[c.sectionId] || 0) >= 2)) continue;
+      if (!loose && (wc < 250 || wc > 2200 || (per[c.sectionId] || 0) >= 2 || !NEWS_SEC.has(c.sectionId))) continue; // まずは主要ニュースの欄から
       const paras = parseBody(f.body);
       if (paras.length < 3) continue;
       seen.add(c.id); per[c.sectionId] = (per[c.sectionId] || 0) + 1; picked.push(c.id);

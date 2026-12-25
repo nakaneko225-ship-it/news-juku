@@ -10,7 +10,7 @@ const GKEY = (env.GUARDIAN_API_KEY || '').trim();
 const AKEY = (env.EIGO_GEMINI_API_KEY || env.GEMINI_API_KEY || '').trim();
 const OUT = path.resolve(import.meta.dirname, '..', 'docs', 'eigo', 'data', 'today.json');
 const LIVE = env.EIGO_LIVE_URL || (env.GITHUB_REPOSITORY ? `https://${env.GITHUB_REPOSITORY.split('/')[0]}.github.io/${env.GITHUB_REPOSITORY.split('/')[1]}/eigo/data/today.json` : '');
-const BUDGET_MS = Number(env.EIGO_BUDGET_MS || 9 * 60e3);
+const BUDGET_MS = Number(env.EIGO_BUDGET_MS || 16 * 60e3);
 const START = Date.now();
 const log = (...a) => console.log(new Date().toISOString(), '[eigo]', ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -34,7 +34,8 @@ async function decrypt(box, pass) {
 }
 
 /* ---------- Guardian ---------- */
-const GF = 'headline,trailText,byline,wordcount,body';
+const GF = 'headline,trailText,byline,wordcount,body,thumbnail';
+const NEWS_SEC = new Set(['world', 'us-news', 'uk-news', 'australia-news', 'business', 'technology', 'science', 'environment', 'politics', 'global-development', 'money', 'education', 'society', 'media']);
 const SKIP_SEC = new Set(['commentisfree', 'crosswords', 'info', 'membership', 'theguardian', 'help', 'about', 'games']);
 async function gget(p, params) {
   const u = new URL('https://content.guardianapis.com' + p);
@@ -72,11 +73,11 @@ async function pickArticles() {
       if (picked.length >= 5) break;
       if (seen.has(c.id) || (c.type && c.type !== 'article') || SKIP_SEC.has(c.sectionId)) continue;
       const f = c.fields || {}, wc = +f.wordcount || 0;
-      if (!loose && (wc < 250 || wc > 2200 || (per[c.sectionId] || 0) >= 2)) continue;
+      if (!loose && (wc < 250 || wc > 2200 || (per[c.sectionId] || 0) >= 2 || !NEWS_SEC.has(c.sectionId))) continue; // まずは主要ニュースの欄から
       const paras = parseBody(f.body);
       if (paras.length < 3) continue;
       seen.add(c.id); per[c.sectionId] = (per[c.sectionId] || 0) + 1;
-      picked.push({ id: c.id, title: f.headline || c.webTitle, sec: c.sectionId, secName: c.sectionName, url: c.webUrl, by: f.byline || '', date: c.webPublicationDate, wc: wc || paras.join(' ').split(/\s+/).length, trail: text(f.trailText), paras });
+      picked.push({ id: c.id, title: f.headline || c.webTitle, sec: c.sectionId, secName: c.sectionName, url: c.webUrl, by: f.byline || '', date: c.webPublicationDate, wc: wc || paras.join(' ').split(/\s+/).length, trail: text(f.trailText), thumb: f.thumbnail || '', paras });
     }
   };
   pick(false); if (picked.length < 5) pick(true);
@@ -103,12 +104,15 @@ function parseJSON(t) {
   try { return JSON.parse(t); } catch { const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(t.slice(a, b + 1)); }
 }
 class Busy extends Error {}
-async function ai(prompt, maxTokens = 16384) {
-  let last;
-  for (const m of await models()) {
+async function ai(prompt, maxTokens = 16384, pref = '') {
+  let last, ms = await models();
+  if (pref === 'lite') ms = [...ms.filter(m => /lite/.test(m)), ...ms.filter(m => !/lite/.test(m))];
+  for (const m of ms) {
     for (const think of [true, false]) {
       const body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, responseMimeType: 'application/json', maxOutputTokens: maxTokens, ...(think ? { thinkingConfig: { thinkingBudget: 0 } } : {}) } };
-      const r = await fetch(`${GM}/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': AKEY }, body: JSON.stringify(body) });
+      let r;
+      try { r = await fetch(`${GM}/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': AKEY }, body: JSON.stringify(body), signal: AbortSignal.timeout(150e3) }); }
+      catch (e) { last = new Error(m + ' 応答なし（' + e.name + '）'); break; } // 遅すぎるモデルは飛ばして次へ
       if (r.ok) {
         const j = await r.json();
         const t = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
@@ -172,7 +176,7 @@ Return JSON only: {"g":{"word":"品詞|意味"}} with every listed word as a key
 Article:
 ${a.paras.join('\n\n')}
 
-Words: ${chunk.join(', ')}`);
+Words: ${chunk.join(', ')}`, 16384, 'lite');
     Object.assign(out, j.g || {});
   }
   return out;
@@ -181,7 +185,7 @@ async function aiTitles(arts) {
   const j = await ai(`Translate these English news headlines into short, natural Japanese headlines.
 Return JSON only: {"t":["…"]} with exactly ${arts.length} strings in the same order.
 
-${arts.map((a, i) => `[${i + 1}] ${a.title}`).join('\n')}`, 4096);
+${arts.map((a, i) => `[${i + 1}] ${a.title}`).join('\n')}`, 4096, 'lite');
   return arts.map((_, i) => String((j.t || [])[i] || ''));
 }
 async function withRetry(label, fn) {
@@ -221,12 +225,20 @@ async function main() {
     if (state.arts.some(a => !a.titleJa)) { const t = await withRetry('見出し', () => aiTitles(state.arts)); state.arts.forEach((a, i) => { if (t[i]) a.titleJa = t[i]; }); await save(); }
   } catch (e) { log('見出しの訳に失敗', e.message); }
   const jobs = { tr: aiTranslate, gloss: aiGloss, study: aiStudy };
-  for (const what of ['tr', 'gloss', 'study']) for (const a of state.arts) {
-    if (a[what]) continue;
-    if (Date.now() - START > BUDGET_MS) { log('時間切れ。残りは次の回に作る'); await save(); return; }
-    try { a[what] = await withRetry(what, () => jobs[what](a)); log('作成', what, a.id); await save(); await sleep(4000); }
-    catch (e) { log('失敗', what, a.id, e.message); }
-  }
+  const queue = [];
+  for (const what of ['tr', 'gloss', 'study']) for (const a of state.arts) if (!a[what]) queue.push([what, a]);
+  let saving = Promise.resolve();
+  const saveSoon = () => (saving = saving.then(save));
+  const worker = async () => {
+    while (queue.length) {
+      if (Date.now() - START > BUDGET_MS) { log('時間切れ。残りは次の回に作る'); return; }
+      const [what, a] = queue.shift();
+      try { a[what] = await withRetry(what, () => jobs[what](a)); log('作成', what, a.id); await saveSoon(); }
+      catch (e) { log('失敗', what, a.id, e.message); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]); // 3件ずつ同時に作る
+  await saving;
   await save();
   log('完了');
 }

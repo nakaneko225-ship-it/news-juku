@@ -61,7 +61,7 @@ jobs:
 
       - name: 英語ニュースの記事と和訳を準備（失敗してもニュース塾には影響しない）
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: node scripts/eigo.mjs
         env:
           GUARDIAN_API_KEY: ${{ secrets.GUARDIAN_API_KEY }}
