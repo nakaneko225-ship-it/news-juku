@@ -1,6 +1,30 @@
 {
- "updated": 1798165982417,
+ "updated": 1798166121061,
  "items": [
+  {
+   "id": "40b1759a1416",
+   "genre": "国際",
+   "title": "欧州27年は選挙イヤー 焦点は",
+   "origTitle": "欧州27年は選挙イヤー 焦点は",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607533?source=rss",
+   "date": "2026-12-25T02:33:39.000Z",
+   "collectedAt": 1798166121061,
+   "gist": "2027年の欧州は10カ国以上で選挙が予定され、極右勢力の動向が焦点です。",
+   "level": "ふつう"
+  },
+  {
+   "id": "7e3c8e293abc",
+   "genre": "経済",
+   "title": "電車内「編み物」賛否 JR東回答",
+   "origTitle": "電車内「編み物」賛否 JR東回答",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607535?source=rss",
+   "date": "2026-12-25T02:31:52.000Z",
+   "collectedAt": 1798166121061,
+   "gist": "電車内での編み物はルール上禁止されているのか、JR東日本の回答やSNSの意見とともに議論に。",
+   "level": "ふつう"
+  },
   {
    "id": "a8ead786c097",
    "genre": "エンタメ",
