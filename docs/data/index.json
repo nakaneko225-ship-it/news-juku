@@ -1,6 +1,54 @@
 {
- "updated": 1798159933429,
+ "updated": 1798160369955,
  "items": [
+  {
+   "id": "c3175c7f8661",
+   "genre": "政治",
+   "title": "税制改正大綱を閣議決定 税収格差是正やEV税制など",
+   "origTitle": "税制改正大綱を閣議決定 税収格差是正やEV税制など",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261225de97288",
+   "date": "2026-12-25T00:55:57.000Z",
+   "collectedAt": 1798160369955,
+   "gist": "政府が来年度の税制改正大綱を閣議決定し、税収格差の是正などを盛り込みました。",
+   "level": "ふつう"
+  },
+  {
+   "id": "3cf8d95b538d",
+   "genre": "テクノロジー",
+   "title": "オランダ裁判所、MetaのAIグラスの販売を禁止 プライバシー侵害とGDPR違反で",
+   "origTitle": "オランダ裁判所、MetaのAIグラスの販売を禁止 プライバシー侵害とGDPR違反で",
+   "source": "ITmedia",
+   "url": "https://www.itmedia.co.jp/news/article/2612/25/2000004397/",
+   "date": "2026-12-25T00:35:14.000Z",
+   "collectedAt": 1798160369955,
+   "gist": "オランダの裁判所がMetaのAIグラスの販売禁止などを命じる仮処分を下した。",
+   "level": "むずかしい"
+  },
+  {
+   "id": "b663b4fdb368",
+   "genre": "社会",
+   "title": "リチウムイオン電池 年末大掃除での捨て方に注意 NITE",
+   "origTitle": "リチウムイオン電池 年末大掃除での捨て方に注意 NITE",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261224de96831",
+   "date": "2026-12-24T06:40:00.000Z",
+   "collectedAt": 1798160369955,
+   "gist": "年末の大掃除でリチウムイオン電池の誤った捨て方にNITEが注意喚起",
+   "level": "ふつう"
+  },
+  {
+   "id": "fd429759525e",
+   "genre": "社会",
+   "title": "陸自隊員死亡 5人逮捕から1週間 駐屯地での対応も焦点",
+   "origTitle": "陸自隊員死亡 5人逮捕から1週間 駐屯地での対応も焦点",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261224de96568",
+   "date": "2026-12-24T05:14:00.000Z",
+   "collectedAt": 1798160369955,
+   "gist": "陸自隊員死亡事件で5人が逮捕されてから1週間が経過し、駐屯地での対応が焦点となっている。",
+   "level": "ふつう"
+  },
   {
    "id": "886717bc67b6",
    "genre": "エンタメ",
