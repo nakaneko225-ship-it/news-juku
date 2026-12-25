@@ -383,7 +383,7 @@ async function ai(prompt, maxTokens = 16384, pref = '') {
         try { return parseJSON(t); } catch { last = new UserErr('AIの答えをうまく読み取れませんでした。もう一度試してください'); break; }
       }
       const txt = await r.text();
-      if (r.status === 400 && think && /think/i.test(txt)) continue;
+      if (r.status === 400 && think) continue; // 考える設定が合わないモデルもあるので、外してもう一度
       if (r.status === 400 && /api.?key/i.test(txt)) throw new UserErr('Geminiのキーが正しくないようです（設定タブで確認）');
       last = new UserErr(r.status === 429 ? 'AIの無料枠の上限に達しました。少し待つか、明日また試してください' : 'AIの呼び出しに失敗しました（' + r.status + '）');
       break;

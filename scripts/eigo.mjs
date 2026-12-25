@@ -119,7 +119,7 @@ async function ai(prompt, maxTokens = 16384, pref = '') {
         try { return parseJSON(t); } catch { last = new Error('JSONを読めない'); break; }
       }
       const txt = await r.text();
-      if (r.status === 400 && think && /think/i.test(txt)) continue;
+      if (r.status === 400 && think) continue; // 考える設定が合わないモデルもあるので、外してもう一度
       last = r.status === 429 ? new Busy('429') : new Error('Gemini HTTP ' + r.status + ' ' + txt.slice(0, 150));
       break;
     }
