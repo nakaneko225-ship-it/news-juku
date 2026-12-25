@@ -1,6 +1,18 @@
 {
- "updated": 1798164750623,
+ "updated": 1798164845338,
  "items": [
+  {
+   "id": "76e756d33b99",
+   "genre": "社会",
+   "title": "防衛費急増 過去最大13兆円超",
+   "origTitle": "防衛費急増 過去最大13兆円超",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607531?source=rss",
+   "date": "2026-12-25T01:56:20.000Z",
+   "collectedAt": 1798164845338,
+   "gist": "2027年度予算案の防衛費が過去最大の13兆円超に急増。",
+   "level": "ふつう"
+  },
   {
    "id": "6a5981f857c6",
    "genre": "テクノロジー",
