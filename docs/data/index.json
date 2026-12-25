@@ -1,6 +1,18 @@
 {
- "updated": 1798164845338,
+ "updated": 1798164931646,
  "items": [
+  {
+   "id": "7a00031d312b",
+   "genre": "エンタメ",
+   "title": "南キャン「THE SECOND」初参戦",
+   "origTitle": "南キャン「THE SECOND」初参戦",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607532?source=rss",
+   "date": "2026-12-25T02:13:59.000Z",
+   "collectedAt": 1798164931646,
+   "gist": "結成16年以上の漫才賞レース『THE SECOND～漫才トーナメント～2027』のエントリーが進行中。",
+   "level": "ふつう"
+  },
   {
    "id": "76e756d33b99",
    "genre": "社会",
