@@ -86,6 +86,11 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .w{border-radius:4px;-webkit-tap-highlight-color:transparent}
 .w.v{background:var(--soft);color:var(--vline);font-weight:700;padding:0 2px}
 .w.sel{background:var(--mark)}
+.w.k{background:color-mix(in srgb,var(--ok) 18%,transparent);color:inherit;border-radius:4px;padding:0 1px}
+.para.reading{background:color-mix(in srgb,var(--acc2) 9%,transparent);border-radius:10px;box-shadow:0 0 0 6px color-mix(in srgb,var(--acc2) 9%,transparent)}
+.rd{display:inline-flex;gap:6px;align-items:center}
+.rd select{width:auto;padding:5px 8px;font-size:13px;border-radius:9px}
+.nx{font-size:11px;color:var(--sub);white-space:nowrap}
 .w.g{text-decoration:underline;text-decoration-color:var(--acc2);text-decoration-thickness:2px;text-underline-offset:4px}
 .gpl{list-style:none;padding:0;margin:0}.gpl li{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.gpl li b{font-family:Georgia,serif}
 .kind{font-size:11px;font-weight:700;color:var(--accInk);background:var(--acc2);border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:1px}
@@ -211,7 +216,7 @@ class UserErr extends Error {}
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(P + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(P + k, JSON.stringify(v)); } catch { toast('端末の保存容量がいっぱいです'); } },
+  set(k, v) { if (k === 'cards') knownCache = null; try { localStorage.setItem(P + k, JSON.stringify(v)); } catch { toast('端末の保存容量がいっぱいです'); } },
   del(k) { localStorage.removeItem(P + k); },
   keys() { return Object.keys(localStorage).filter(k => k.startsWith(P)).map(k => k.slice(P.length)); }
 };
@@ -230,6 +235,7 @@ const saveArt = a => store.set(akey(a.id), a);
 /* ========== 音声 ========== */
 function say(t) {
   if (!('speechSynthesis' in window)) return toast('この端末では読み上げが使えません');
+  window.rdStopNow?.();
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t);
   u.lang = settings().accent === 'us' ? 'en-US' : 'en-GB';
@@ -557,7 +563,7 @@ function setTab(t) { document.querySelectorAll('#tabs a').forEach(a => a.classLi
 let routeId = 0;
 function route() {
   homeIds = null;
-  closeSheet(); speechSynthesis?.cancel?.();
+  closeSheet(); window.rdStopNow = null; speechSynthesis?.cancel?.();
   const id = ++routeId;
   const h = location.hash.replace(/^#\/?/, '');
   const [r, ...rest] = h.split('/'); const arg = decodeURIComponent(rest.join('/'));
@@ -674,14 +680,31 @@ function pointRanges(text, points) {
   (points || []).forEach((p, k) => { const t = String(p.text).toLowerCase().trim(); if (!t) return; const i = low.indexOf(t); if (i >= 0) out.push({ s: i, e: i + t.length, k }); });
   return out;
 }
+/* 単語カードに入れた語（覚えている・覚え中の語）が記事に出てきたら色を変える */
+let knownCache = null;
+function knownWords() {
+  if (knownCache) return knownCache;
+  const single = new Set(), phrases = [];
+  for (const [k, c] of Object.entries(store.get('cards', {}))) {
+    if (c.type === 'p') continue;
+    for (const w of [k, String(c.w || '').toLowerCase(), String(c.lemma || '').toLowerCase()]) { const t = w.trim(); if (!t) continue; if (/\s/.test(t)) phrases.push(t); else single.add(t); }
+  }
+  return knownCache = { single, phrases };
+}
+function isKnown(lw, kw) {
+  const b = lw.replace(/['’]s$/, '');
+  return [b, b.replace(/s$/, ''), b.replace(/es$/, ''), b.replace(/ies$/, 'y'), b.replace(/ied$/, 'y'), b.replace(/ed$/, ''), b.replace(/d$/, ''), b.replace(/ing$/, ''), b.replace(/ing$/, 'e'), b.replace(/ly$/, '')].some(x => x.length > 2 && kw.single.has(x));
+}
 function renderPara(text, vocab, points) {
-  const rs = vocabRanges(text, vocab), ps = pointRanges(text, points);
+  const rs = vocabRanges(text, vocab), ps = pointRanges(text, points), kw = knownWords();
+  const ks = vocabRanges(text, kw.phrases.map(w => ({ w })));
   let html = '', last = 0, m;
   WRE.lastIndex = 0;
   while ((m = WRE.exec(text))) {
     html += esc(text.slice(last, m.index));
     const v = rs.find(r => m.index >= r.s && m.index < r.e), g = ps.find(r => m.index >= r.s && m.index < r.e);
-    html += `<span class="w${v ? ' v' : ''}${g ? ' g' : ''}" data-i="${m.index}"${v ? ` data-v="${v.k}"` : ''}${g ? ` data-g="${g.k}"` : ''}>${esc(m[0])}</span>`;
+    const kn = isKnown(m[0].toLowerCase(), kw) || ks.some(r => m.index >= r.s && m.index < r.e);
+    html += `<span class="w${kn ? ' k' : v ? ' v' : ''}${g ? ' g' : ''}" data-i="${m.index}"${v ? ` data-v="${v.k}"` : ''}${g ? ` data-g="${g.k}"` : ''}>${esc(m[0])}</span>`;
     last = m.index + m[0].length;
   }
   return html + esc(text.slice(last));
@@ -702,8 +725,8 @@ async function showArticle(aid, id) {
   const d = new Date(a.date);
   view.innerHTML = `<div class="meta"><span class="secp">${esc(a.secName || a.sec)}</span>　${isNaN(d) ? '' : d.toLocaleDateString('ja-JP')}</div>
   <h2 class="headline">${esc(a.title)}</h2><div class="by">${[a.by, 'The Guardian', a.wc ? '約' + Math.max(1, Math.round(a.wc / 150)) + '分' : '', a.wc ? a.wc + '語' : ''].filter(Boolean).map(esc).join('<span>・</span>')}</div>
-  <div class="tools"><button class="btn small ghost" id="allTr">和訳をすべて表示</button><button class="btn small ghost bmb${isBm(a.id) ? ' on' : ''}" data-bm="${esc(a.id)}">${IC.bm}<span>ブックマーク</span></button><span class="prep" id="prep"></span></div>
-  <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。色のついた単語は特に覚えたい単語、下線は文法・熟語の解説つきです。</p>
+  <div class="tools"><button class="btn small ghost" id="allTr">和訳をすべて表示</button><button class="btn small ghost bmb${isBm(a.id) ? ' on' : ''}" data-bm="${esc(a.id)}">${IC.bm}<span>ブックマーク</span></button><span class="rd"><button class="btn small ghost" id="rdBtn">▶ 読み上げ</button><select id="rdRate" aria-label="読み上げの速さ"><option value="0.7">ゆっくり</option><option value="0.85">やや遅く</option><option value="1">ふつう</option><option value="1.15">速く</option></select></span><span class="prep" id="prep"></span></div>
+  <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。青い単語は特に覚えたい単語、緑の単語は単語カードに入れた語、下線は文法・熟語の解説つきです。</p>
   <div id="paras">${a.paras.map((p, i) => `<div class="para" data-p="${i}"><p>${renderPara(p, a.study?.vocab, a.study?.points)}</p><button class="trb" data-p="${i}">訳</button><div class="tr" hidden></div></div>`).join('')}</div>
   <div id="gp"></div>
   <div id="end" style="margin-top:10px"><button class="btn wide" id="toQuiz">小テストを受ける</button></div>
@@ -755,6 +778,30 @@ async function showArticle(aid, id) {
     if (w && w.dataset.g != null && a.study?.points?.[+w.dataset.g]) return openPoint(a, +w.dataset.g, w);
     if (w) openWord(a, w);
   };
+  // 記事全体の読み上げ（段落ごとに順に読む。読んでいる段落に色がつく）
+  $('#rdRate').value = String(store.get('readRate', 0.85));
+  let rdOn = false, rdIdx = 0, rdTok = 0;
+  const rdMark = () => view.querySelectorAll('.para').forEach(el => el.classList.toggle('reading', rdOn && +el.dataset.p === rdIdx));
+  const rdStop = () => { rdOn = false; rdTok++; speechSynthesis.cancel(); rdMark(); const b = $('#rdBtn'); if (b) b.textContent = '▶ 読み上げ'; };
+  const rdPlay = i => {
+    if (!live(id)) return;
+    if (i >= a.paras.length) { rdStop(); rdIdx = 0; return; }
+    rdIdx = i; rdMark(); const tok = ++rdTok;
+    view.querySelector(`.para[data-p="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const u = new SpeechSynthesisUtterance(a.paras[i]);
+    u.lang = settings().accent === 'us' ? 'en-US' : 'en-GB';
+    const v = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-') === u.lang); if (v) u.voice = v;
+    u.rate = +$('#rdRate').value;
+    u.onend = () => { if (rdOn && tok === rdTok) rdPlay(i + 1); };
+    speechSynthesis.speak(u);
+  };
+  $('#rdBtn').onclick = () => {
+    if (!('speechSynthesis' in window)) return toast('この端末では読み上げが使えません');
+    if (rdOn) return rdStop();
+    rdTok++; speechSynthesis.cancel(); rdOn = true; $('#rdBtn').textContent = '■ 止める'; rdPlay(rdIdx);
+  };
+  window.rdStopNow = () => { if (rdOn) rdStop(); };
+  $('#rdRate').onchange = () => { store.set('readRate', +$('#rdRate').value); if (rdOn) { rdTok++; speechSynthesis.cancel(); rdPlay(rdIdx); } };
   $('#allTr').onclick = () => { showAll = !showAll; view.querySelectorAll('.para').forEach(el => toggle(el, showAll)); $('#allTr').textContent = showAll ? '和訳をすべて隠す' : '和訳をすべて表示'; };
   const markRead = () => { const cur = getArt(a.id); if (cur && !cur.readAt) { cur.readAt = Date.now(); saveArt(cur); a.readAt = cur.readAt; bump('read'); } };
   $('#toQuiz').onclick = () => { markRead(); location.hash = '#/q/' + encodeURIComponent(a.id); };
@@ -859,7 +906,8 @@ function wordBody(e, ctx) {
 function renderWordSheet(e, ctx, altKey) {
   const k = cardKey(e), cs = store.get('cards', {});
   const has = !!(cs[k] || (altKey && cs[altKey]) || cs[String(e.w).toLowerCase()]);
-  openSheet(wordBody(e, ctx) + (e.ja && !/^（デモ/.test(e.ja) ? `<button class="btn wide" id="add" ${has ? 'disabled' : ''}>${has ? '単語カードに追加済み ✓' : '＋ 単語カードに追加'}</button>` : ''));
+  const hc = cs[k] || (altKey && cs[altKey]) || cs[String(e.w).toLowerCase()];
+  openSheet(wordBody(e, ctx) + (e.ja && !/^（デモ/.test(e.ja) ? `<button class="btn wide" id="add" ${has ? 'disabled' : ''}>${has ? `単語カードで復習中 ✓（次は${nextLabel(hc)}）` : '＋ 単語カードに追加'}</button>` : ''));
   const b = $('#add');
   if (b) b.onclick = () => { addCard(e, ctx); b.disabled = true; b.textContent = '単語カードに追加済み ✓'; toast('単語カードに追加しました'); };
 }
@@ -923,7 +971,8 @@ async function showQuiz(aid, id) {
 }
 
 /* ========== 単語カード ========== */
-const IV = [0, 1, 3, 7, 14, 30];
+const IV = [0, 1, 3, 7, 14, 30, 60]; // 「分かった」が続くほど間をあけて再出題（1日→3日→1週間→2週間→1か月→2か月）
+const nextLabel = c => { const d = Math.ceil(((c.due || 0) - Date.now()) / DAY); return d <= 0 ? '今日' : d === 1 ? '明日' : d + '日後'; };
 let cardTab = 'w';
 function showCards() {
   setTab('cards'); setHead('単語カード');
@@ -943,9 +992,9 @@ function showCards() {
   <div style="margin:12px 0;display:grid;gap:8px">
   <button class="btn wide" id="sDue" ${due.length ? '' : 'disabled'}>今日の復習をはじめる（${due.length}${unit}）</button>
   <div class="row"><button class="btn ghost" style="flex:1" id="sWeak" ${weak.length ? '' : 'disabled'}>苦手な${label}（${weak.length}）</button><button class="btn ghost" style="flex:1" id="sAll">全部シャッフル</button></div></div>
-  <p class="note">右スワイプ＝分かった、左スワイプ＝分からなかった。分かった単語は、だんだん間をあけて出てきます（1日→3日→1週間…）。</p>
+  <p class="note">右スワイプ＝分かった、左スワイプ＝分からなかった。分かったものも忘れた頃にまた出ます（1日後→3日後→1週間後→2週間後→1か月後→2か月後）。分からなかったものは翌日からやり直し。</p>
   <div class="h2">${label}の一覧</div>
-  <ul class="wl">${all.map(([k, c]) => `<li><div class="t"><b>${esc(c.w)}</b> ${spk(c.w, 1)}<div>${esc(c.ja)}</div></div><span class="lv">${'●'.repeat(c.level || 0)}${'○'.repeat(5 - (c.level || 0))}</span><button class="x" data-del="${esc(k)}" aria-label="削除">×</button></li>`).join('')}</ul>`;
+  <ul class="wl">${all.map(([k, c]) => `<li><div class="t"><b>${esc(c.w)}</b> ${spk(c.w, 1)}<div>${esc(c.ja)}</div></div><span class="lv">${'●'.repeat(Math.min(5, c.level || 0))}${'○'.repeat(5 - Math.min(5, c.level || 0))}<br><span class="nx">次: ${nextLabel(c)}</span></span><button class="x" data-del="${esc(k)}" aria-label="削除">×</button></li>`).join('')}</ul>`;
   const start = list => session(shuffle(list.map(([k]) => k)).slice(0, 30));
   bindTabs();
   $('#sDue').onclick = () => start(due);
@@ -979,7 +1028,7 @@ function session(keys) {
     const answer = ok => {
       const cards = store.get('cards', {}), cc = cards[keys[i]];
       if (cc) {
-        if (ok) { cc.level = Math.min(5, (cc.level || 0) + 1); cc.due = Date.now() + IV[cc.level] * DAY - 3600e3; cc.r = (cc.r || 0) + 1; okN++; bump('cr'); }
+        if (ok) { cc.level = Math.min(IV.length - 1, (cc.level || 0) + 1); cc.due = Date.now() + IV[cc.level] * DAY - 3600e3; cc.r = (cc.r || 0) + 1; okN++; bump('cr'); }
         else { cc.level = 0; cc.due = Date.now(); cc.l = (cc.l || 0) + 1; ng.push(keys[i]); bump('cl'); }
         store.set('cards', cards);
       }
@@ -1014,7 +1063,8 @@ function session(keys) {
   const done = () => {
     view.innerHTML = `<div class="panel" style="text-align:center"><div class="note">おつかれさま</div>
     <div class="score" style="font-size:30px">分かった ${okN}　/　分からない ${ng.length}</div>
-    <p>${ng.length ? '分からなかった単語は、もう一度やっておくと定着しやすいです。' : '全部分かりました！🎉'}</p></div>
+    <p>${ng.length ? '分からなかった単語は、もう一度やっておくと定着しやすいです。' : '全部分かりました！🎉'}</p>
+    <p class="note">分かったものは、忘れた頃（${[...new Set(keys.map(k => store.get('cards', {})[k]).filter(c => c && c.level).map(nextLabel))].slice(0, 3).join('・') || '後日'}）にまた出ます。</p></div>
     ${ng.length ? `<button class="btn wide" id="again">分からなかった単語をもう一度（${ng.length}語）</button>` : ''}
     <button class="btn ghost wide" style="margin-top:10px" id="top">単語カードのトップへ</button>`;
     $('#top').onclick = showCards;
