@@ -233,18 +233,52 @@ const getArt = id => store.get(akey(id));
 const saveArt = a => store.set(akey(a.id), a);
 
 /* ========== 音声 ========== */
+/* 声の選び方：設定で選んだ声 → なければ、その端末にある英語の声からいちばん良さそうなもの（プレミアム・拡張版を優先） */
+const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph)\b/i;
+const ELOQ = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
+const enVoices = () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []).filter(v => /^en[-_]/i.test(v.lang));
+function voiceScore(v, lang) {
+  let s = 0;
+  if (/premium|プレミアム/i.test(v.name)) s += 6; else if (/enhanced|拡張|neural|natural/i.test(v.name)) s += 4;
+  if (v.lang.replace('_', '-') === lang) s += 3; else if (/^en-(GB|US)/i.test(v.lang)) s += 1;
+  if (NOVELTY.test(v.name)) s -= 20; if (ELOQ.test(v.name)) s -= 5;
+  if (/^(Samantha|Daniel|Serena|Ava|Zoe|Evan|Nathan|Karen|Moira|Tessa|Arthur|Martha|Stephanie|Jamie|Kate|Oliver)\b/i.test(v.name)) s += 1;
+  return s;
+}
+function pickVoice() {
+  const st = settings(), lang = st.accent === 'us' ? 'en-US' : 'en-GB', vs = enVoices();
+  return vs.find(v => v.voiceURI === st.voice) || vs.slice().sort((a, b) => voiceScore(b, lang) - voiceScore(a, lang))[0] || null;
+}
+function utter(t, rate) {
+  const u = new SpeechSynthesisUtterance(t), v = pickVoice();
+  u.lang = v ? v.lang : (settings().accent === 'us' ? 'en-US' : 'en-GB');
+  if (v) u.voice = v;
+  u.rate = rate; u.pitch = 1;
+  return u;
+}
 function say(t) {
   if (!('speechSynthesis' in window)) return toast('この端末では読み上げが使えません');
   window.rdStopNow?.();
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(t);
-  u.lang = settings().accent === 'us' ? 'en-US' : 'en-GB';
-  const v = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-') === u.lang);
-  if (v) u.voice = v;
-  u.rate = 0.92;
-  speechSynthesis.speak(u);
+  speechSynthesis.speak(utter(t, 0.92));
 }
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
+/* 読み上げ用に、段落を文（長い文はカンマやセミコロンでも）に分け、それぞれの後に置く間（ミリ秒）をつける */
+function speechChunks(p) {
+  // Mr. や U.S. のピリオドで文を切らないよう、いったん印に置き換える
+  const safe = p.replace(/\b(Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|No|Inc|Ltd|Co|Gov|Sen|Rep|Gen|Lt|Col|Capt|Sgt|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\./g, '$1\u2024').replace(/\b([A-Z])\./g, '$1\u2024');
+  const sents = safe.match(/[^.!?]+(?:[.!?]+["”’)]*|$)\s*/g) || [safe];
+  const out = [];
+  for (let s of sents) {
+    s = s.replace(/\u2024/g, '.').trim(); if (!s) continue;
+    const raw = s.split(/(?<=[;:—–])\s+|(?<=,)\s+(?=(?:and|but|while|which|who|where|although|though|because|after|before|as|when|saying|adding)\b)/i);
+    const parts = [];
+    for (const x of raw) { const w = x.trim().split(/\s+/).length; if (parts.length && (w < 4 || parts[parts.length - 1].split(/\s+/).length < 4)) parts[parts.length - 1] += ' ' + x.trim(); else parts.push(x.trim()); }
+    parts.forEach((x, k) => { if (x) out.push({ t: x, gap: k < parts.length - 1 ? 220 : 380 }); });
+  }
+  if (out.length) out[out.length - 1].gap = 750; // 段落の終わりは長めに
+  return out;
+}
 document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) { e.preventDefault(); e.stopPropagation(); say(b.dataset.say); } });
 const spk = (t, small) => `<button class="spk${small ? ' s' : ''}" data-say="${esc(t)}" aria-label="読み上げ">🔊</button>`;
 
@@ -788,12 +822,15 @@ async function showArticle(aid, id) {
     if (i >= a.paras.length) { rdStop(); rdIdx = 0; return; }
     rdIdx = i; rdMark(); const tok = ++rdTok;
     view.querySelector(`.para[data-p="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const u = new SpeechSynthesisUtterance(a.paras[i]);
-    u.lang = settings().accent === 'us' ? 'en-US' : 'en-GB';
-    const v = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-') === u.lang); if (v) u.voice = v;
-    u.rate = +$('#rdRate').value;
-    u.onend = () => { if (rdOn && tok === rdTok) rdPlay(i + 1); };
-    speechSynthesis.speak(u);
+    const chunks = speechChunks(a.paras[i]);
+    const next = j => {
+      if (!rdOn || tok !== rdTok) return;
+      if (j >= chunks.length) return rdPlay(i + 1);
+      const u = utter(chunks[j].t, +$('#rdRate').value);
+      u.onend = () => { if (rdOn && tok === rdTok) setTimeout(() => next(j + 1), chunks[j].gap / Math.max(0.7, +$('#rdRate').value)); };
+      speechSynthesis.speak(u);
+    };
+    next(0);
   };
   $('#rdBtn').onclick = () => {
     if (!('speechSynthesis' in window)) return toast('この端末では読み上げが使えません');
@@ -1135,8 +1172,11 @@ function showSettings() {
   <li>できたキーをコピーして、下に貼る。カードの登録はしないでください（しなければ料金はかかりません）。</li></ol>
   <input id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Geminiのキー" value="${esc(st.aiKey)}">
   <div class="row" style="margin-top:8px"><button class="btn small ghost" id="tA">つながるか確認</button><span class="note" id="rA"></span></div></div>
-  <div class="panel"><div class="h2" style="margin-top:0">読み上げの発音</div>
-  <select id="accent"><option value="gb">イギリス英語</option><option value="us">アメリカ英語</option></select></div>
+  <div class="panel"><div class="h2" style="margin-top:0">読み上げの声</div>
+  <select id="accent"><option value="gb">イギリス英語</option><option value="us">アメリカ英語</option></select>
+  <select id="voice" style="margin-top:8px"></select>
+  <div class="row" style="margin-top:8px"><button class="btn small ghost" id="tryVoice">この声で試す</button><span class="note" id="vNote"></span></div>
+  <p class="note">iPhoneに高品質な声（「拡張」「プレミアム」）を入れると、ぐっと自然になります。設定 → アクセシビリティ → 読み上げコンテンツ → 声 → 英語 から、好きな声（例: Ava、Zoe、Serena、Daniel）を選んで高品質版をダウンロードしてください。入れたあとはこのアプリを一度閉じて開き直すと、下の一覧に出ます。</p></div>
   <button class="btn wide" id="save">保存する</button>
   <p class="note">キーはこのiPhoneの中だけに保存され、ほかの場所には送られません（Guardian と Google に直接使うだけです）。</p>
   <div class="panel"><div class="h2" style="margin-top:0">引き継ぎ（キーと記録）</div>
@@ -1147,7 +1187,21 @@ function showSettings() {
   <div class="panel"><div class="h2" style="margin-top:0">ホーム画面に置く</div><p class="note">Safariの共有ボタン →「ホーム画面に追加」で、アプリのように開けます。</p></div>
   <p class="note" style="text-align:center">記事: The Guardian（Guardian Open Platform）</p>`;
   $('#accent').value = st.accent || 'gb';
-  const read = () => ({ gKey: $('#gKey').value.trim(), aiKey: $('#aiKey').value.trim(), accent: $('#accent').value });
+  const fillVoices = () => {
+    const vs = enVoices(), sel = $('#voice'); if (!sel) return;
+    const lang = $('#accent').value === 'us' ? 'en-US' : 'en-GB';
+    const best = vs.slice().sort((a, b) => voiceScore(b, lang) - voiceScore(a, lang))[0];
+    const cur = settings().voice || '';
+    sel.innerHTML = `<option value="">おまかせ（いちばん良い声${best ? '：' + esc(best.name) : ''}）</option>` + vs.filter(v => !NOVELTY.test(v.name)).sort((a, b) => voiceScore(b, lang) - voiceScore(a, lang)).map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)}（${esc(v.lang)}）${/premium|enhanced|プレミアム|拡張/i.test(v.name) ? ' ★' : ''}</option>`).join('');
+    sel.value = vs.some(v => v.voiceURI === cur) ? cur : '';
+    $('#vNote').textContent = vs.some(v => /premium|enhanced|プレミアム|拡張/i.test(v.name)) ? '★は高品質な声' : (vs.length ? '高品質な声はまだ入っていません' : '');
+  };
+  fillVoices();
+  if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
+  $('#accent').onchange = () => { fillVoices(); saveSettings({ ...settings(), accent: $('#accent').value }); };
+  $('#voice').onchange = () => { saveSettings({ ...settings(), voice: $('#voice').value }); toast('声を変えました'); };
+  $('#tryVoice').onclick = () => { const was = settings(); saveSettings({ ...was, voice: $('#voice').value, accent: $('#accent').value }); say('Good morning. Here is the news. The government announced a new plan on Monday, saying it would help households this winter.'); saveSettings(was); };
+  const read = () => ({ gKey: $('#gKey').value.trim(), aiKey: $('#aiKey').value.trim(), accent: $('#accent').value, voice: $('#voice').value });
   $('#save').onclick = () => { const was = settings(); saveSettings(read()); if (was.aiKey !== read().aiKey) store.del('models'); toast('保存しました'); if (hasKeys()) setTimeout(() => location.hash = '#/', 600); };
   $('#tG').onclick = async () => { saveSettings(read()); $('#rG').textContent = '確認中…'; try { await gget('/search', { 'page-size': '1' }); $('#rG').textContent = '✅ つながりました'; } catch (e) { $('#rG').textContent = '⚠️ ' + e.message; } };
   $('#tA').onclick = async () => { saveSettings(read()); store.del('models'); $('#rA').textContent = '確認中…'; try { const l = await models(); $('#rA').textContent = '✅ つながりました（' + l[0] + '）'; } catch (e) { $('#rA').textContent = '⚠️ ' + e.message; } };
