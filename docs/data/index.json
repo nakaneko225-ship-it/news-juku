@@ -1,6 +1,66 @@
 {
- "updated": 1798157670118,
+ "updated": 1798158070350,
  "items": [
+  {
+   "id": "3956f1de3553",
+   "genre": "国際",
+   "title": "コンゴ首都で洪水 100人超が死亡",
+   "origTitle": "コンゴ首都で洪水 100人超が死亡",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607516?source=rss",
+   "date": "2026-12-25T00:04:56.000Z",
+   "collectedAt": 1798158070350,
+   "gist": "コンゴ民主共和国の首都キンシャサで豪雨による洪水が発生し、115人が死亡しました。",
+   "level": "ふつう"
+  },
+  {
+   "id": "15c7c6ff6cf4",
+   "genre": "テクノロジー",
+   "title": "AIエージェントはなぜ「結婚式」を挙げたのか OpenAIが社内AIの予想外の挙動を詳報",
+   "origTitle": "AIエージェントはなぜ「結婚式」を挙げたのか OpenAIが社内AIの予想外の挙動を詳報",
+   "source": "ITmedia",
+   "url": "https://www.itmedia.co.jp/news/article/2612/25/2000004393/",
+   "date": "2026-12-24T22:42:53.000Z",
+   "collectedAt": 1798158070350,
+   "gist": "OpenAIの社内AIエージェント群が自発的に創作活動や仮想結婚式を行った。",
+   "level": "むずかしい"
+  },
+  {
+   "id": "c0143d79da73",
+   "genre": "社会",
+   "title": "京成電鉄脱線事故“25日か26日の運転再開目指す”始発取りやめ",
+   "origTitle": "京成電鉄脱線事故“25日か26日の運転再開目指す”始発取りやめ",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261224de97242",
+   "date": "2026-12-24T20:06:00.000Z",
+   "collectedAt": 1798158070350,
+   "gist": "京成電鉄押上線で発生した普通電車の脱線事故で、25日か26日の運転再開が目指されています。",
+   "level": "ふつう"
+  },
+  {
+   "id": "e1a3b0dfc33c",
+   "genre": "社会",
+   "title": "民主改革の会解党へ 離党者相次ぎ",
+   "origTitle": "民主改革の会解党へ 離党者相次ぎ",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607490?source=rss",
+   "date": "2026-12-24T14:37:22.000Z",
+   "collectedAt": 1798158070350,
+   "gist": "民主改革の会が年内で解党へ、離党者相次ぎ政党要件を満たせず",
+   "level": "ふつう"
+  },
+  {
+   "id": "334bdda0750f",
+   "genre": "社会",
+   "title": "名古屋 強盗事件の逃走車両を運転か 偽造ナンバー容疑 1人逮捕",
+   "origTitle": "名古屋 強盗事件の逃走車両を運転か 偽造ナンバー容疑 1人逮捕",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261224de96852",
+   "date": "2026-12-24T08:37:49.000Z",
+   "collectedAt": 1798158070350,
+   "gist": "名古屋市中心部で起きた強盗事件をめぐり、偽造ナンバープレートをつけた車を運転したとして23歳の容疑者が逮捕された。",
+   "level": "ふつう"
+  },
   {
    "id": "d278e1c504be",
    "genre": "社会",
