@@ -156,10 +156,27 @@ nav.tabs button[aria-current=page]{color:var(--acc);font-weight:700}
 .cnt{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--sub);margin:10px 0}
 .cnt select{background:transparent;border:0;color:var(--ink);font:inherit;font-size:14px}
 .gl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;margin:10px 0;position:relative}
-.gl b{font-size:19px;font-family:"Zen Kaku Gothic New",sans-serif;padding-right:40px;display:block}
+.gl b{font-size:19px;font-family:"Zen Kaku Gothic New",sans-serif;display:block}
 .gl .yomi{color:var(--sub);font-size:13px}
 .gl p{margin:6px 0;font-size:15px}
 .gl .bm{position:absolute;top:10px;right:10px;margin:0}
+.gl .del{position:absolute;top:10px;right:54px;background:none;border:0;width:44px;height:44px;display:grid;place-items:center;color:var(--sub)}
+.gl .del svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gl b{padding-right:96px}
+.gl .chk{display:none;position:absolute;left:12px;top:16px;width:24px;height:24px;border-radius:50%;border:2px solid var(--sub)}
+.selmode .gl{padding-left:48px;cursor:pointer}
+.selmode .gl .chk{display:block}
+.selmode .gl .del,.selmode .gl .bm{display:none}
+.selmode .gl b{padding-right:0}
+.gl.picked{border-color:var(--acc)}
+.gl.picked .chk{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 4px var(--card)}
+.selbar{position:fixed;left:0;right:0;bottom:calc(var(--tabs) + env(safe-area-inset-bottom));z-index:25;background:#121416;border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center}
+.selbar span{flex:1;font-size:14px}
+.selbar .btn{min-height:44px;padding:8px 14px;font-size:14px}
+.btn.danger{background:var(--ng);color:#fff}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--tabs) + 16px + env(safe-area-inset-bottom));z-index:45;background:#2a2e31;color:var(--ink);border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.toast button{background:none;border:0;color:var(--acc);font-weight:700;min-height:40px;padding:0 6px}
+.term.known{background:linear-gradient(transparent 52%,rgba(62,196,109,.75) 52%);border-radius:2px}
 .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12px;color:var(--sub);margin:4px 6px 0 0}
 
 /* stats */
@@ -220,8 +237,9 @@ nav.tabs button[aria-current=page]{color:var(--acc);font-weight:700}
   <div class="srow"><input class="field" id="termSearch" type="search" placeholder="用語を検索" aria-label="用語を検索">
     <select id="termOnly" aria-label="表示する用語"><option value="all">全部</option><option value="bm">保存だけ</option></select></div>
   <div class="chips" id="termChips" role="group" aria-label="ジャンルで絞り込む"></div>
-  <div class="cnt"><span id="termCount"></span><select id="termSort" aria-label="並び順"><option value="new">新しい順</option><option value="kana">五十音順</option></select></div>
+  <div class="cnt"><span id="termCount"></span><span class="row" style="gap:6px"><select id="termSort" aria-label="並び順"><option value="new">新しい順</option><option value="kana">五十音順</option></select><button class="btn ghost" id="selBtn" style="min-height:36px;padding:4px 12px;font-size:13px">選んで削除</button></span></div>
   <div id="termList"></div>
+  <div class="selbar hide" id="selBar"><span id="selCount">0件選択中</span><button class="btn ghost" id="selAll">全部選ぶ</button><button class="btn danger" id="selDel" disabled>削除</button><button class="btn ghost" id="selDone">やめる</button></div>
 </div></section>
 
 <section id="v-stats" class="hide"><div class="wrap">
@@ -250,6 +268,7 @@ nav.tabs button[aria-current=page]{color:var(--acc);font-weight:700}
   </div>
 </div></section>
 
+<div class="toast hide" id="toast" role="status"><span id="toastText"></span><button id="toastUndo">元に戻す</button></div>
 <div class="shade" id="shade"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
   <h3 id="shT"></h3><div class="yomi" id="shY"></div><p id="shE"></p>
@@ -338,6 +357,7 @@ const scrollPos={};
 const art=$('v-art');
 function show(v){
   if(art.classList.contains('open'))closeArticle();
+  if(v!=='terms'&&typeof selMode!=='undefined'&&selMode){selMode=false;picked.clear();$('selBar').classList.add('hide');$('selBtn').classList.remove('hide')}
   scrollPos[st.view]=scrollY;st.view=v;
   for(const s of['news','review','terms','stats'])$('v-'+s).classList.toggle('hide',s!==v);
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));
@@ -454,17 +474,36 @@ function addArticleCards(n,d){
   for(const q of d.quiz||[]){const cid=hash(id+q.q);if(!st.cards.some(c=>c.id===cid))st.cards.push({...base,id:cid,type:'q',q:q.q,choices:q.choices,answer:q.answer,explain:q.explain})}
 }
 const norm2=s=>String(s||'').replace(/[〔〕]/g,'');
+// 記事の中の言葉にマーカーを付ける。AIが選んだ難しい言葉（〔〕）と、用語帳に入っている言葉（濃い線）
+let marked=new Set(),glossRe=null,known=new Set();
+const reEsc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function prepMarks(){
+  marked=new Set();known=new Set(st.terms.map(t=>norm(t.term)));
+  const ws=[...known].filter(w=>w.length>=2).sort((a,b)=>b.length-a.length);
+  glossRe=ws.length?new RegExp(ws.map(reEsc).join('|'),'g'):null;
+}
+const termBtn=(t,k)=>`<button class="term${k?' known':''}" data-term="${esc(t)}">${esc(t)}</button>`;
 function withTerms(text){
-  return esc(text).replace(/〔([^〕]{1,40})〕/g,(m,t)=>`<button class="term" data-term="${t}">${t}</button>`);
+  let out='';
+  for(const p of String(text).split(/(〔[^〕]{1,40}〕)/)){
+    const m=p.match(/^〔([^〕]{1,40})〕$/);
+    if(m){const t=norm(m[1]);out+=termBtn(t,known.has(t));marked.add(t);continue}
+    if(!glossRe){out+=esc(p);continue}
+    let last=0;
+    p.replace(glossRe,(w,i)=>{if(marked.has(w))return w;out+=esc(p.slice(last,i))+termBtn(w,true);marked.add(w);last=i+w.length;return w});
+    out+=esc(p.slice(last));
+  }
+  return out;
 }
 function renderArticle(){
   const{news:n,data:d}=cur;const id=n.id;
   if(!isRead(id)){st.readIds.push(id);bump('read');st.genreCount[n.genre]=(st.genreCount[n.genre]||0)+1;addArticleCards(n,d);save();renderTop()}
   const url=safeUrl(d.url||n.url);
+  prepMarks();
   $('artBody').innerHTML=`
   <div class="row" style="justify-content:space-between">${level(n.level)}<button class="bm" data-bm="${esc(id)}" aria-pressed="${!!st.bm[id]}" aria-label="記事を保存">${BM}</button></div>
   <div class="sum"><h3>3行でいうと</h3><ol>${(d.summary||[]).map(s=>`<li>${withTerms(s)}</li>`).join('')}</ol></div>
-  <p class="note">緑の線の言葉はタップで意味が出るよ</p>
+  <p class="note">線の言葉はタップで意味が出るよ。濃い線は用語帳に入っている言葉</p>
   <div class="body">${String(d.body||'').split(/\n+/).filter(Boolean).map(p=>`<p>${withTerms(p)}</p>`).join('')}</div>
   ${d.impact?`<div class="sec"><h3>自分にどう関係する？</h3><p>${withTerms(d.impact)}</p></div>`:''}
   ${d.views?.length?`<div class="sec"><h3>いろんな見方</h3><div class="views">${d.views.map(v=>`<div class="view"><b>${esc(v.side)}</b>${esc(v.text)}</div>`).join('')}</div></div>`:''}
@@ -496,7 +535,8 @@ art.addEventListener('click',e=>{
   const bm=e.target.closest('[data-bm]');if(bm){toggleBM(bm.dataset.bm,bm);return}
   const b=e.target.closest('.term');if(!b||!cur?.data)return;
   const name=b.dataset.term;const ts=cur.data.terms||[];
-  const t=ts.find(x=>norm(x.term)===name)||ts.find(x=>norm(x.term)&&(name.includes(norm(x.term))||norm(x.term).includes(name)));
+  const g=st.terms.find(x=>norm(x.term)===name);
+  const t=g||ts.find(x=>norm(x.term)===name)||ts.find(x=>norm(x.term)&&(name.includes(norm(x.term))||norm(x.term).includes(name)));
   openTerm(t||{term:name,yomi:'',explain:'説明が見つからなかったよ。下の「わからない言葉を調べる」で調べてみて。'},!t);
 });
 function renderQuiz(){
@@ -529,6 +569,7 @@ function openTerm(t,noSave){
       st.terms.push({id,term:t.term,yomi:t.yomi||'',explain:t.explain||'',src:cur.news.title,genre:cur.news.genre,added:today(),bm:false});
       st.cards.push({id:'t'+id,type:'t',term:t.term,yomi:t.yomi||'',explain:t.explain||'',src:cur.news.title,srcId:cur.news.id,genre:cur.news.genre,added:today(),level:0,due:addDays(today(),1),tries:0,correct:0});
       save();renderTop();
+      known.add(t.term);art.querySelectorAll('.term').forEach(b=>{if(b.dataset.term===t.term)b.classList.add('known')});
       $('shN').textContent='用語帳に追加したよ。明日の復習に出る。';
     }else $('shN').textContent='用語帳に入っている言葉だよ。';
   }
@@ -609,11 +650,42 @@ function renderTerms(){
   let list=st.terms.filter(t=>(!q||t.term.includes(q)||(t.yomi||'').includes(q)||(t.explain||'').includes(q))&&(termGenre==='すべて'||t.genre===termGenre)&&(only!=='bm'||t.bm));
   list=sort==='kana'?list.slice().sort((a,b)=>kanaKey(a).localeCompare(kanaKey(b),'ja')):list.slice().reverse();
   $('termCount').textContent='全'+list.length+'件';
-  $('termList').innerHTML=list.length?list.map(t=>`<div class="gl"><b>${esc(t.term)}</b><span class="yomi">${esc(t.yomi)}</span><p>${esc(t.explain)}</p>${t.genre?`<span class="pill">${esc(t.genre)}</span>`:''}<span class="pill">${esc(t.added)}</span><button class="bm" data-tbm="${esc(t.id)}" aria-pressed="${!!t.bm}" aria-label="用語を保存">${BM}</button></div>`).join(''):`<p class="empty">${st.terms.length?'見つからなかったよ。':'まだ用語がないよ。記事の緑の線の言葉をタップするとここにたまる。'}</p>`;
+  $('termList').classList.toggle('selmode',selMode);
+  $('termList').innerHTML=list.length?list.map(t=>`<div class="gl${picked.has(t.id)?' picked':''}" data-id="${esc(t.id)}" ${selMode?`role="checkbox" tabindex="0" aria-checked="${picked.has(t.id)}"`:''}><b>${esc(t.term)}</b><span class="yomi">${esc(t.yomi)}</span><p>${esc(t.explain)}</p>${t.genre?`<span class="pill">${esc(t.genre)}</span>`:''}<span class="pill">${esc(t.added)}</span><button class="del" data-tdel="${esc(t.id)}" aria-label="${esc(t.term)}を削除">${TRASH}</button><button class="bm" data-tbm="${esc(t.id)}" aria-pressed="${!!t.bm}" aria-label="用語を保存">${BM}</button><span class="chk" aria-hidden="true"></span></div>`).join(''):`<p class="empty">${st.terms.length?'見つからなかったよ。':'まだ用語がないよ。記事の緑の線の言葉をタップするとここにたまる。'}</p>`;
 }
 $('termSearch').addEventListener('input',renderTerms);$('termOnly').addEventListener('change',renderTerms);$('termSort').addEventListener('change',renderTerms);
 $('termChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;termGenre=b.dataset.g;renderTerms()});
-$('termList').addEventListener('click',e=>{const b=e.target.closest('[data-tbm]');if(!b)return;const t=st.terms.find(x=>x.id===b.dataset.tbm);if(!t)return;t.bm=!t.bm;save();b.setAttribute('aria-pressed',t.bm);if($('termOnly').value==='bm')renderTerms()});
+const TRASH='<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+let selMode=false;const picked=new Set();
+function visibleIds(){return[...$('termList').querySelectorAll('.gl')].map(x=>x.dataset.id)}
+function updSel(){$('selCount').textContent=picked.size+'件選択中';$('selDel').disabled=!picked.size;$('selAll').textContent=visibleIds().every(id=>picked.has(id))&&picked.size?'選択を外す':'全部選ぶ'}
+function setSel(on){selMode=on;picked.clear();$('selBar').classList.toggle('hide',!on);$('selBtn').classList.toggle('hide',on);renderTerms();updSel()}
+$('selBtn').onclick=()=>setSel(true);
+$('selDone').onclick=()=>setSel(false);
+$('selAll').onclick=()=>{const ids=visibleIds();const all=ids.every(id=>picked.has(id))&&picked.size;ids.forEach(id=>all?picked.delete(id):picked.add(id));renderTerms();updSel()};
+$('selDel').onclick=()=>{if(!picked.size)return;deleteTerms([...picked]);setSel(false)};
+// 用語を消す（用語帳とその用語の復習カードの両方）。消したあと少しの間は元に戻せる
+let toastTimer=null,undoData=null;
+function deleteTerms(ids){
+  const set=new Set(ids);
+  const terms=st.terms.filter(t=>set.has(t.id)),cards=st.cards.filter(c=>c.type==='t'&&set.has(c.id.slice(1)));
+  st.terms=st.terms.filter(t=>!set.has(t.id));st.cards=st.cards.filter(c=>!(c.type==='t'&&set.has(c.id.slice(1))));
+  save();renderTop();renderTerms();
+  undoData={terms,cards};
+  $('toastText').textContent=(terms.length===1?'「'+terms[0].term+'」':terms.length+'件の用語')+'を削除したよ';
+  $('toast').classList.remove('hide');clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').classList.add('hide');undoData=null},7000);
+}
+$('toastUndo').onclick=()=>{
+  if(!undoData)return;const ids=new Set(st.terms.map(t=>t.id));
+  for(const t of undoData.terms)if(!ids.has(t.id))st.terms.push(t);
+  for(const c of undoData.cards)if(!st.cards.some(x=>x.id===c.id))st.cards.push(c);
+  undoData=null;save();renderTop();renderTerms();$('toast').classList.add('hide');
+};
+$('termList').addEventListener('click',e=>{
+  if(selMode){const g=e.target.closest('.gl');if(!g)return;const id=g.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);g.classList.toggle('picked',picked.has(id));g.setAttribute('aria-checked',picked.has(id));updSel();return}
+  const del=e.target.closest('[data-tdel]');if(del){deleteTerms([del.dataset.tdel]);return}
+  const b=e.target.closest('[data-tbm]');if(!b)return;const t=st.terms.find(x=>x.id===b.dataset.tbm);if(!t)return;t.bm=!t.bm;save();b.setAttribute('aria-pressed',t.bm);if($('termOnly').value==='bm')renderTerms()});
+$('termList').addEventListener('keydown',e=>{if(selMode&&(e.key===' '||e.key==='Enter')&&e.target.classList.contains('gl')){e.preventDefault();e.target.click()}});
 
 /* ---------- 記録 ---------- */
 let calMonth=null;
