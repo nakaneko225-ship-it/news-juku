@@ -1,6 +1,18 @@
 {
- "updated": 1798165877171,
+ "updated": 1798165982417,
  "items": [
+  {
+   "id": "a8ead786c097",
+   "genre": "エンタメ",
+   "title": "三山 テレ東歌番組でけん玉挑戦へ",
+   "origTitle": "三山 テレ東歌番組でけん玉挑戦へ",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607534?source=rss",
+   "date": "2026-12-25T02:25:57.000Z",
+   "collectedAt": 1798165982417,
+   "gist": "テレビ東京の大みそか歌番組『第59回 年忘れにっぽんの歌』の出演者や企画が発表された。",
+   "level": "ふつう"
+  },
   {
    "id": "f70eca171c3a",
    "genre": "国際",
