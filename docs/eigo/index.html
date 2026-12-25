@@ -159,7 +159,6 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .bmk.on,.bmb.on{color:var(--acc)}.acard.hero .bmk.on{color:#fff}
 .bmk.on .ic,.bmb.on .ic{fill:currentColor}
 .bmb{display:inline-flex;align-items:center;gap:5px}
-.credit{font-size:11px;color:var(--sub);text-align:right;margin:-4px 2px 0}
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin:4px 0 0}
 .seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 0;font-weight:700;font-size:14px;color:var(--sub)}
 .seg button.on{background:var(--acc);color:var(--accInk)}
@@ -673,7 +672,7 @@ async function showArticle(aid, id) {
   try { a = await ensureBody(a); } catch (e) { if (!live(id)) return; view.innerHTML = errBox(e, 'retry'); $('#retry').onclick = () => showArticle(aid, routeId); return; }
   if (!live(id)) return;
   const d = new Date(a.date);
-  view.innerHTML = `${okImg(a.thumb) ? `<img class="thumb" style="width:100%;height:190px;margin:0 0 4px" src="${esc(okImg(a.thumb))}" alt=""><div class="credit">写真: The Guardian</div>` : ''}<div class="meta"><span class="secp">${esc(a.secName || a.sec)}</span>　${isNaN(d) ? '' : d.toLocaleDateString('ja-JP')}</div>
+  view.innerHTML = `<div class="meta"><span class="secp">${esc(a.secName || a.sec)}</span>　${isNaN(d) ? '' : d.toLocaleDateString('ja-JP')}</div>
   <h2 class="headline">${esc(a.title)}</h2><div class="by">${[a.by, 'The Guardian', a.wc ? '約' + Math.max(1, Math.round(a.wc / 150)) + '分' : '', a.wc ? a.wc + '語' : ''].filter(Boolean).map(esc).join('<span>・</span>')}</div>
   <div class="tools"><button class="btn small ghost" id="allTr">和訳をすべて表示</button><button class="btn small ghost bmb${isBm(a.id) ? ' on' : ''}" data-bm="${esc(a.id)}">${IC.bm}<span>ブックマーク</span></button><span class="prep" id="prep"></span></div>
   <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。色のついた単語は特に覚えたい単語です。</p>
@@ -960,7 +959,7 @@ function showStats() {
   if (per === 'week') cols = Array.from({ length: 7 }, (_, k) => { const d = dayAdd(td, k - 6); return { k: d, lab: +d.slice(8), v: val(log[d]), read: log[d]?.read, now: d === td }; });
   else if (per === 'month') {
     const n = new Date(+td.slice(0, 4), +td.slice(5, 7), 0).getDate();
-    cols = Array.from({ length: n }, (_, k) => { const d = first.slice(0, 8) + String(k + 1).padStart(2, '0'); return { k: d, lab: k % 7 === 0 ? k + 1 : '', v: d <= td ? val(log[d]) : 0, read: log[d]?.read, now: d === td }; });
+    cols = Array.from({ length: n }, (_, k) => { const d = first.slice(0, 8) + String(k + 1).padStart(2, '0'); return { k: d, lab: k % 7 === 0 ? k + 1 : '&nbsp;', v: d <= td ? val(log[d]) : 0, read: log[d]?.read, now: d === td }; });
   } else {
     const ms = Object.keys(log).map(d => d.slice(0, 7)); ms.push(td.slice(0, 7));
     let m = ms.sort()[0]; const out = [];
