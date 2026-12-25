@@ -485,7 +485,7 @@ async function showArticle(aid, id) {
   <div class="tools"><button class="btn small ghost" id="allTr">和訳をすべて表示</button><span class="prep" id="prep"></span></div>
   <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。点線の単語は特に覚えたい単語です。</p>
   <div id="paras">${a.paras.map((p, i) => `<div class="para" data-p="${i}"><p>${renderPara(p, a.study?.vocab)}</p><button class="trb" data-p="${i}">訳</button><div class="tr" hidden></div></div>`).join('')}</div>
-  <div id="end" style="margin-top:10px"><button class="btn wide" id="toQuiz">小テストを受ける（6問）</button></div>
+  <div id="end" style="margin-top:10px"><button class="btn wide" id="toQuiz">小テストを受ける</button></div>
   <div class="src">記事: The Guardian（Guardian Open Platform）<br><a href="${esc(a.url)}" target="_blank" rel="noopener">The Guardianで元の記事を開く</a><br>記事の本文は端末に24時間だけ保存されます。</div>`;
   let showAll = false;
   const fillTr = () => { if (!a.tr) return; view.querySelectorAll('.para').forEach(el => { el.querySelector('.tr').textContent = a.tr[+el.dataset.p] || ''; }); };
@@ -888,7 +888,7 @@ if (MOCK) {
     if (u.startsWith(G + '/international')) return J({ response: { status: 'ok', editorsPicks: picks } });
     if (u.startsWith(G + '/search')) return J({ response: { status: 'ok', results: [] } });
     if (u.startsWith(G + '/')) { const id = decodeURIComponent(new URL(u).pathname.slice(1)); return J({ response: { content: picks.find(x => x.id === id) || picks[2] } }); }
-    if (u.startsWith(GM + '/models')) return J({ models: [{ name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] }, { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] });
+    if (u.startsWith(GM + '/models?')) return J({ models: [{ name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] }, { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] });
     if (u.includes(':generateContent')) {
       const b = JSON.parse(opt.body), prompt = b.contents[0].parts[0].text;
       if (b.generationConfig.thinkingConfig && u.includes('/gemini-2.5-flash:')) return J({ error: { message: 'Budget 0 is invalid. This model only works in thinking mode.' } }, 400);
