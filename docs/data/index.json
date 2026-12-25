@@ -1,6 +1,54 @@
 {
- "updated": 1798163236536,
+ "updated": 1798164750623,
  "items": [
+  {
+   "id": "6a5981f857c6",
+   "genre": "テクノロジー",
+   "title": "老舗ISP「ベッコアメ」終了へ 32年の歴史に幕 「設備老朽化」で GMOインターネットが発表",
+   "origTitle": "老舗ISP「ベッコアメ」終了へ 32年の歴史に幕 「設備老朽化」で GMOインターネットが発表",
+   "source": "ITmedia",
+   "url": "https://www.itmedia.co.jp/news/article/2612/25/2000004401/",
+   "date": "2026-12-25T01:55:50.000Z",
+   "collectedAt": 1798164750623,
+   "gist": "老舗ISPの「BEKKOAME/INTERNET」が終了へ",
+   "level": "ふつう"
+  },
+  {
+   "id": "d10222e1710a",
+   "genre": "政治",
+   "title": "今年度の第2次補正予算案を閣議決定 総額14兆1055億円",
+   "origTitle": "今年度の第2次補正予算案を閣議決定 総額14兆1055億円",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261225de97315",
+   "date": "2026-12-25T01:55:04.000Z",
+   "collectedAt": 1798164750623,
+   "gist": "政府が今年度の第2次補正予算案を閣議決定し、総額は14兆1055億円となりました。",
+   "level": "ふつう"
+  },
+  {
+   "id": "dce52ec6efea",
+   "genre": "テクノロジー",
+   "title": "Microsoft、AIサイバー攻撃の舞台裏を公開──指示を誤解するAI、叱責する攻撃者",
+   "origTitle": "Microsoft、AIサイバー攻撃の舞台裏を公開──指示を誤解するAI、叱責する攻撃者",
+   "source": "ITmedia",
+   "url": "https://www.itmedia.co.jp/news/article/2612/25/2000004400/",
+   "date": "2026-12-25T01:38:45.000Z",
+   "collectedAt": 1798164750623,
+   "gist": "MicrosoftがAIサイバー攻撃の実態を公開し、指示の誤解や低コストな実態が判明しました。",
+   "level": "ふつう"
+  },
+  {
+   "id": "2cd2686372f0",
+   "genre": "テクノロジー",
+   "title": "「GMOイエラエ」上場承認 「ネットのセキュリティもGMO」の中核、連結から外し「独立性尊重」",
+   "origTitle": "「GMOイエラエ」上場承認 「ネットのセキュリティもGMO」の中核、連結から外し「独立性尊重」",
+   "source": "ITmedia",
+   "url": "https://www.itmedia.co.jp/news/article/2612/25/2000004398/",
+   "date": "2026-12-25T01:29:51.000Z",
+   "collectedAt": 1798164750623,
+   "gist": "GMOサイバーセキュリティ by イエラエが東証グロース市場への上場承認を発表した。",
+   "level": "ふつう"
+  },
   {
    "id": "819c4a360972",
    "genre": "国際",
