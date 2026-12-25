@@ -875,9 +875,11 @@ function showSettings() {
   <select id="accent"><option value="gb">イギリス英語</option><option value="us">アメリカ英語</option></select></div>
   <button class="btn wide" id="save">保存する</button>
   <p class="note">キーはこのiPhoneの中だけに保存され、ほかの場所には送られません（Guardian と Google に直接使うだけです）。</p>
-  <div class="panel"><div class="h2" style="margin-top:0">記録のバックアップ</div>
-  <p class="note">Safariの履歴を消すと記録も消えることがあります。ときどき書き出しておくと安心です。</p>
-  <div class="row"><button class="btn small ghost" id="exp">書き出す</button><label class="btn small ghost" style="display:inline-flex;align-items:center">読み込む<input type="file" id="imp" accept="application/json" hidden></label></div></div>
+  <div class="panel"><div class="h2" style="margin-top:0">引き継ぎ（キーと記録）</div>
+  <p class="note">iPhoneでは、Safariで開いたとき・ホーム画面のアイコンから開いたとき・Claudeのアプリ内で開いたときで、保存場所が別々です。別の開き方に移るときは、ここでコードをコピーして、移った先の同じ欄に貼ってください。コードにはキーが入るので、ほかの人には送らないでください。</p>
+  <button class="btn small ghost" id="copyCode">引き継ぎコードをコピー</button>
+  <textarea id="code" rows="3" placeholder="ここに引き継ぎコードを貼る" style="width:100%;margin-top:10px;font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px"></textarea>
+  <button class="btn small ghost" id="useCode" style="margin-top:6px">貼ったコードを読み込む</button></div>
   <div class="panel"><div class="h2" style="margin-top:0">ホーム画面に置く</div><p class="note">Safariの共有ボタン →「ホーム画面に追加」で、アプリのように開けます。</p></div>
   <p class="note" style="text-align:center">記事: The Guardian（Guardian Open Platform）</p>`;
   $('#accent').value = st.accent || 'gb';
@@ -886,17 +888,22 @@ function showSettings() {
   $('#tG').onclick = async () => { saveSettings(read()); $('#rG').textContent = '確認中…'; try { await gget('/search', { 'page-size': '1' }); $('#rG').textContent = '✅ つながりました'; } catch (e) { $('#rG').textContent = '⚠️ ' + e.message; } };
   $('#tA').onclick = async () => { saveSettings(read()); store.del('models'); $('#rA').textContent = '確認中…'; try { const l = await models(); $('#rA').textContent = '✅ つながりました（' + l[0] + '）'; } catch (e) { $('#rA').textContent = '⚠️ ' + e.message; } };
   if (DEMO) $('#exitDemo').onclick = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('egd.')) localStorage.removeItem(k); localStorage.removeItem('eg.demo'); location.href = location.pathname; };
-  $('#exp').onclick = () => {
-    const data = { app: 'eigo-news', at: new Date().toISOString(), cards: store.get('cards', {}), log: store.get('log', {}) };
-    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `eigo-backup-${today()}.json`; a.click();
+  $('#copyCode').onclick = async () => {
+    const data = { app: 'eigo-news', s: settings(), cards: store.get('cards', {}), log: store.get('log', {}) };
+    const code = 'EG1:' + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+    try { await navigator.clipboard.writeText(code); toast('コピーしました。移った先の設定に貼ってください'); }
+    catch { $('#code').value = code; $('#code').select(); toast('下の欄のコードを長押しでコピーしてください'); }
   };
-  $('#imp').onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try { const d = JSON.parse(await f.text()); if (d.app !== 'eigo-news') throw 0; if (!confirm('バックアップを読み込みます。いまの単語カードと記録に合わせて足し合わせます。よろしいですか？')) return;
-      store.set('cards', { ...store.get('cards', {}), ...d.cards });
+  $('#useCode').onclick = () => {
+    try {
+      const t = $('#code').value.trim(); if (!t.startsWith('EG1:')) throw 0;
+      const d = JSON.parse(decodeURIComponent(escape(atob(t.slice(4))))); if (d.app !== 'eigo-news') throw 0;
+      if (!confirm('キーと単語カード・記録を読み込みます。いまの単語カードと記録には足し合わせます。よろしいですか？')) return;
+      if (d.s?.gKey || d.s?.aiKey) { saveSettings({ ...settings(), ...d.s }); store.del('models'); }
+      store.set('cards', { ...(d.cards || {}), ...store.get('cards', {}) });
       const log = store.get('log', {}); for (const [k, v] of Object.entries(d.log || {})) { log[k] ||= {}; for (const f in v) log[k][f] = Math.max(log[k][f] || 0, v[f]); } store.set('log', log);
-      toast('読み込みました'); } catch { toast('このファイルは読み込めませんでした'); }
+      toast('読み込みました'); setTimeout(() => location.hash = '#/', 700);
+    } catch { toast('このコードは読み込めませんでした'); }
   };
 }
 
