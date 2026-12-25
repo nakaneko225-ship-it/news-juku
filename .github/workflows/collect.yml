@@ -62,7 +62,14 @@ jobs:
       - name: 英語ニュースの記事と和訳を準備（失敗してもニュース塾には影響しない）
         continue-on-error: true
         timeout-minutes: 20
-        run: node scripts/eigo.mjs
+        run: |
+          node scripts/eigo.mjs
+          # 新しく作った単語の短い意味だけ保存（記事の本文や訳は保存しない）
+          if [ -n "$(git status --porcelain docs/eigo/dict.json)" ]; then
+            git add docs/eigo/dict.json
+            git commit -m "NewsForge 単語の意味を追加 $(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')"
+            git pull --rebase origin main && git push
+          fi
         env:
           GUARDIAN_API_KEY: ${{ secrets.GUARDIAN_API_KEY }}
           EIGO_GEMINI_API_KEY: ${{ secrets.EIGO_GEMINI_API_KEY }}

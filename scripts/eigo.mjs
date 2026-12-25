@@ -9,6 +9,9 @@ const env = process.env;
 const GKEY = (env.GUARDIAN_API_KEY || '').trim();
 const AKEY = (env.EIGO_GEMINI_API_KEY || env.GEMINI_API_KEY || '').trim();
 const OUT = path.resolve(import.meta.dirname, '..', 'docs', 'eigo', 'data', 'today.json');
+const DICT = path.resolve(import.meta.dirname, '..', 'docs', 'eigo', 'dict.json'); // 単語の短い意味（記事の本文は入らない）。リポジトリに保存して使い回す
+const COMMON = new Set(JSON.parse(await fs.readFile(path.resolve(import.meta.dirname, '..', 'docs', 'eigo', 'common.json'), 'utf8').catch(() => '[]')));
+let dict = JSON.parse(await fs.readFile(DICT, 'utf8').catch(() => '{}'));
 const LIVE = env.EIGO_LIVE_URL || (env.GITHUB_REPOSITORY ? `https://${env.GITHUB_REPOSITORY.split('/')[0]}.github.io/${env.GITHUB_REPOSITORY.split('/')[1]}/eigo/data/today.json` : '');
 const BUDGET_MS = Number(env.EIGO_BUDGET_MS || 16 * 60e3);
 const START = Date.now();
@@ -146,28 +149,31 @@ ${numbered(a)}
 
 Return JSON only, in this shape:
 {"vocab":[{"w":"word or phrase exactly as written in the article","lemma":"dictionary form","pos":"品詞を日本語で（名詞・動詞・形容詞・副詞・句動詞・熟語など）","ipa":"/IPA/","ja":"この記事での意味（日本語、短く）","other":"ほかの主な意味（日本語、なければ空文字）","ex":"a short new example sentence","exja":"その日本語訳","der":[{"w":"word","pos":"品詞","ja":"意味"}]}],
-"quiz":[{"kind":"content","q":"question","choices":["","","",""],"a":0,"why":"日本語の解説"},{"kind":"vocab","w":"word from vocab","q":"“word” の記事での意味は？","choices":["","","",""],"a":0,"why":"日本語の解説"}]}
+"quiz":[{"kind":"content","q":"question","choices":["","","",""],"a":0,"why":"日本語の解説"},{"kind":"vocab","w":"word from vocab","q":"“word” の記事での意味は？","choices":["","","",""],"a":0,"why":"日本語の解説"}],
+"points":[{"text":"the exact words from the article","kind":"文法|構文|慣用表現|熟語","title":"short pattern name, e.g. not only A but also B / be set to do","ja":"日本語での説明（意味と使い方を2〜3文で）","ex":"a short new example sentence using the pattern","exja":"その日本語訳"}]}
 Rules:
 - vocab: 10 to 14 items worth learning that this student would likely find difficult. Skip names and very basic words. "w" must appear verbatim in the article. "der": 2 to 4 members of the same word family (e.g. decide → decision, decisive, decisively); empty array if none.
 - quiz: exactly 6 questions. The first 3 are "content": test understanding of the article's main points, question and choices in simple English, "why" explains in Japanese and names the paragraph number. The last 3 are "vocab": the meaning of a vocab word as used in the article, choices in Japanese.
-- "a" is the index (0-3) of the correct choice. All 4 choices must be plausible.`);
+- "a" is the index (0-3) of the correct choice. All 4 choices must be plausible.
+- points: 4 to 8 grammar patterns, sentence structures, idioms or set phrases in the article that this student would find hard to understand. "text" must appear verbatim in the article (2 to 12 words). Do not repeat items already in vocab.`);
+  const points = (j.points || []).filter(x => x && x.text && x.title && x.ja);
   const vocab = (j.vocab || []).filter(v => v && v.w).map(v => ({ ...v, der: Array.isArray(v.der) ? v.der.filter(d => d && d.w) : [] }));
   const quiz = (j.quiz || []).filter(q => q && q.q && Array.isArray(q.choices) && q.choices.length >= 2 && q.a >= 0 && q.a < q.choices.length);
   if (!quiz.length) throw new Error('小テストが空');
-  return { vocab, quiz };
+  return { vocab, quiz, points };
 }
 const STOP = new Set("a an the and or but if of to in on at by for with from as is are was were be been being am do does did done have has had i you he she it we they me him her us them my your his its our their this that these those there here what which who whom whose when where why how not no yes so than then too very can could will would shall should may might must also just about into over after before up down out off more most some any all each other such only own same few many much one two three said says say new mr mrs ms it's don't".split(' '));
 function glossWords(a) {
   const seen = new Map();
   for (const p of a.paras) for (const m of p.matchAll(/[A-Za-z][A-Za-z'’\-]*[A-Za-z]|[A-Za-z]/g)) {
     const raw = m[0].replace(/['’]s$/i, ''), w = raw.toLowerCase();
-    if (w.length < 3 || STOP.has(w)) continue;
+    if (w.length < 3 || STOP.has(w) || COMMON.has(w)) continue;
     seen.set(w, (seen.get(w) || false) || raw === w);
   }
   return [...seen].filter(([, lower]) => lower).map(([w]) => w);
 }
 async function aiGloss(a) {
-  const words = glossWords(a), out = {};
+  const words = glossWords(a).filter(w => !dict[w]), out = {};
   for (let i = 0; i < words.length; i += 220) {
     const chunk = words.slice(i, i + 220);
     const j = await ai(`A Japanese learner of English reads this news article and may tap any word. For EACH word in the list below, give its part of speech and its meaning AS USED IN THIS ARTICLE, in short Japanese (2 to 12 characters).
@@ -179,6 +185,7 @@ ${a.paras.join('\n\n')}
 Words: ${chunk.join(', ')}`, 16384, 'lite');
     Object.assign(out, j.g || {});
   }
+  for (const [k, v] of Object.entries(out)) if (v && !dict[k]) dict[k] = v;
   return out;
 }
 async function aiTitles(arts) {
@@ -215,9 +222,13 @@ async function main() {
     if (!arts.length) { log('記事が見つからない'); return; }
     state = { date: d, gen: Date.now(), arts };
     log('記事を選んだ:', arts.map(a => a.id).join(', '));
-  } else log('今日の分は公開済み。足りない部分だけ作る');
+  } else { log('今日の分は公開済み。足りない部分だけ作る'); for (const a of state.arts) for (const [k, v] of Object.entries(a.gloss || {})) if (v && !dict[k]) dict[k] = v; }
 
-  const save = async () => { await fs.mkdir(path.dirname(OUT), { recursive: true }); await fs.writeFile(OUT, JSON.stringify(await encrypt(state, GKEY))); };
+  const save = async () => {
+    await fs.mkdir(path.dirname(OUT), { recursive: true }); await fs.writeFile(OUT, JSON.stringify(await encrypt(state, GKEY)));
+    const sorted = Object.fromEntries(Object.entries(dict).sort(([a], [b]) => a < b ? -1 : 1));
+    await fs.writeFile(DICT, JSON.stringify(sorted, null, 0).replace(/","/g, '",\n"') + '\n');
+  };
   await save();
   if (!AKEY) { log('Geminiのキーがないので訳は作らない'); return; }
 

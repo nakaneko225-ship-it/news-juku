@@ -86,6 +86,9 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .w{border-radius:4px;-webkit-tap-highlight-color:transparent}
 .w.v{background:var(--soft);color:var(--vline);font-weight:700;padding:0 2px}
 .w.sel{background:var(--mark)}
+.w.g{text-decoration:underline;text-decoration-color:var(--acc2);text-decoration-thickness:2px;text-underline-offset:4px}
+.gpl{list-style:none;padding:0;margin:0}.gpl li{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.gpl li b{font-family:Georgia,serif}
+.kind{font-size:11px;font-weight:700;color:var(--accInk);background:var(--acc2);border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:1px}
 .trb{border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:12px;padding:3px 12px;margin-top:6px;color:var(--acc);font-weight:600}
 .tr{font-size:15px;line-height:1.7;color:var(--sub);background:var(--card);border-left:3px solid var(--acc);padding:8px 12px;margin-top:6px;border-radius:0 8px 8px 0}
 .src{font-size:13px;color:var(--sub);border-top:1px solid var(--line);padding-top:12px;margin-top:20px}
@@ -317,6 +320,7 @@ async function loadPrepared(d) {
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(box.salt), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
     const st = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct))));
     if (!st.arts?.length) return null;
+    await syncDict();
     for (const x of st.arts) { const old = getArt(x.id) || {}; saveArt({ ...old, ...x, fetchedAt: st.gen || Date.now(), day: old.day || d }); }
     const days = store.get('days', {}); days[d] = st.arts.map(x => x.id); store.set('days', days);
     return days[d];
@@ -414,15 +418,18 @@ ${numbered(a)}
 
 Return JSON only, in this shape:
 {"vocab":[{"w":"word or phrase exactly as written in the article","lemma":"dictionary form","pos":"品詞を日本語で（名詞・動詞・形容詞・副詞・句動詞・熟語など）","ipa":"/IPA/","ja":"この記事での意味（日本語、短く）","other":"ほかの主な意味（日本語、なければ空文字）","ex":"a short new example sentence","exja":"その日本語訳","der":[{"w":"word","pos":"品詞","ja":"意味"}]}],
-"quiz":[{"kind":"content","q":"question","choices":["","","",""],"a":0,"why":"日本語の解説"},{"kind":"vocab","w":"word from vocab","q":"“word” の記事での意味は？","choices":["","","",""],"a":0,"why":"日本語の解説"}]}
+"quiz":[{"kind":"content","q":"question","choices":["","","",""],"a":0,"why":"日本語の解説"},{"kind":"vocab","w":"word from vocab","q":"“word” の記事での意味は？","choices":["","","",""],"a":0,"why":"日本語の解説"}],
+"points":[{"text":"the exact words from the article","kind":"文法|構文|慣用表現|熟語","title":"short pattern name, e.g. not only A but also B / be set to do","ja":"日本語での説明（意味と使い方を2〜3文で）","ex":"a short new example sentence using the pattern","exja":"その日本語訳"}]}
 Rules:
 - vocab: 10 to 14 items worth learning that this student would likely find difficult. Skip names and very basic words. "w" must appear verbatim in the article. "der": 2 to 4 members of the same word family (e.g. decide → decision, decisive, decisively); empty array if none.
 - quiz: exactly 6 questions. The first 3 are "content": test understanding of the article's main points, question and choices in simple English, "why" explains in Japanese and names the paragraph number. The last 3 are "vocab": the meaning of a vocab word as used in the article, choices in Japanese.
-- "a" is the index (0-3) of the correct choice. All 4 choices must be plausible.`);
+- "a" is the index (0-3) of the correct choice. All 4 choices must be plausible.
+- points: 4 to 8 grammar patterns, sentence structures, idioms or set phrases in the article that this student would find hard to understand. "text" must appear verbatim in the article (2 to 12 words). Do not repeat items already in vocab.`);
+  const points = (j.points || []).filter(x => x && x.text && x.title && x.ja);
   const vocab = (j.vocab || []).filter(v => v && v.w).map(v => ({ ...v, der: Array.isArray(v.der) ? v.der.filter(d => d && d.w) : [] }));
   const quiz = (j.quiz || []).filter(q => q && q.q && Array.isArray(q.choices) && q.choices.length >= 2 && q.a >= 0 && q.a < q.choices.length);
   if (!quiz.length) throw new UserErr('小テストを作れませんでした。もう一度試してください');
-  return { vocab, quiz };
+  return { vocab, quiz, points };
 }
 async function aiWord(w, sentence) {
   if (DEMO) return { w, ja: '（デモでは色のついた単語だけ意味が出ます。キーを入れると、どの単語でも調べられます）', der: [] };
@@ -434,13 +441,23 @@ Explain it for them. Return JSON only:
   return { ...j, w: j.w || w, der: Array.isArray(j.der) ? j.der.filter(d => d && d.w) : [] };
 }
 const STOP = new Set('a an the and or but if of to in on at by for with from as is are was were be been being am do does did done have has had i you he she it we they me him her us them my your his its our their this that these those there here what which who whom whose when where why how not no yes so than then too very can could will would shall should may might must also just about into over after before up down out off more most some any all each other such only own same few many much one two three said says say new mr mrs ms its it\'s don\'t'.split(' '));
+/* よく出る基本語（wordfreq の英語上位約2000語）には短い意味を作らない */
+let COMMON = new Set();
+const commonReady = fetch('common.json').then(r => r.ok ? r.json() : []).then(l => { COMMON = new Set(l); }).catch(() => {});
+/* 一度作った単語の短い意味は、記事をまたいで使い回す（自動準備の分は dict.json から取り込む） */
+const getDict = () => store.get('dict', {});
+function addDict(m) { const d = getDict(); let n = 0; for (const [k, v] of Object.entries(m || {})) if (v && !d[k]) { d[k] = v; n++; } if (n) store.set('dict', d); }
+async function syncDict() {
+  if (DEMO || MOCK || store.get('dictAt') === today()) return;
+  try { const r = await fetch('dict.json?d=' + today()); if (r.ok) { addDict(await r.json()); store.set('dictAt', today()); } } catch {}
+}
 function glossWords(a) {
   const seen = new Map();
   for (const p of a.paras || []) {
     let m; const re = /[A-Za-z][A-Za-z'’\-]*[A-Za-z]|[A-Za-z]/g;
     while ((m = re.exec(p))) {
       const raw = m[0].replace(/['’]s$/i, ''), w = raw.toLowerCase();
-      if (w.length < 3 || STOP.has(w)) continue;
+      if (w.length < 3 || STOP.has(w) || COMMON.has(w)) continue;
       const lower = raw === w;
       seen.set(w, (seen.get(w) || false) || lower);
     }
@@ -450,7 +467,9 @@ function glossWords(a) {
 const parseGloss = g => { const t = String(g || ''); const i = t.indexOf('|'); return i < 0 ? { pos: '', ja: t } : { pos: t.slice(0, i), ja: t.slice(i + 1) }; };
 async function aiGloss(a) {
   if (DEMO) return {};
-  const words = glossWords(a), out = {};
+  await commonReady;
+  const known = getDict();
+  const words = glossWords(a).filter(w => !known[w]), out = {};
   for (let i = 0; i < words.length; i += 220) {
     const chunk = words.slice(i, i + 220);
     const j = await ai(`A Japanese learner of English reads this news article and may tap any word. For EACH word in the list below, give its part of speech and its meaning AS USED IN THIS ARTICLE, in short Japanese (2 to 12 characters).
@@ -462,6 +481,7 @@ ${a.paras.join('\n\n')}
 Words: ${chunk.join(', ')}`, 16384, 'lite');
     Object.assign(out, j.g || {});
   }
+  addDict(out);
   return out;
 }
 async function aiTitles(arts) {
@@ -480,6 +500,7 @@ function prep(a, what) {
     try {
       const res = what === 'tr' ? await aiTranslate(a) : what === 'gloss' ? await aiGloss(a) : await aiStudy(a);
       const cur = getArt(a.id) || a; cur[what] = res; saveArt(cur); Object.assign(a, { [what]: res });
+      if (what === 'study') for (const v of res.vocab || []) if (!/\s/.test(v.w)) saveDetail(String(v.w).toLowerCase(), v);
       return res;
     } finally { delete pending[k]; }
   })();
@@ -648,14 +669,19 @@ function vocabRanges(text, vocab) {
   });
   return out;
 }
-function renderPara(text, vocab) {
-  const rs = vocabRanges(text, vocab);
+function pointRanges(text, points) {
+  const out = [], low = text.toLowerCase();
+  (points || []).forEach((p, k) => { const t = String(p.text).toLowerCase().trim(); if (!t) return; const i = low.indexOf(t); if (i >= 0) out.push({ s: i, e: i + t.length, k }); });
+  return out;
+}
+function renderPara(text, vocab, points) {
+  const rs = vocabRanges(text, vocab), ps = pointRanges(text, points);
   let html = '', last = 0, m;
   WRE.lastIndex = 0;
   while ((m = WRE.exec(text))) {
     html += esc(text.slice(last, m.index));
-    const v = rs.find(r => m.index >= r.s && m.index < r.e);
-    html += `<span class="w${v ? ' v' : ''}" data-i="${m.index}"${v ? ` data-v="${v.k}"` : ''}>${esc(m[0])}</span>`;
+    const v = rs.find(r => m.index >= r.s && m.index < r.e), g = ps.find(r => m.index >= r.s && m.index < r.e);
+    html += `<span class="w${v ? ' v' : ''}${g ? ' g' : ''}" data-i="${m.index}"${v ? ` data-v="${v.k}"` : ''}${g ? ` data-g="${g.k}"` : ''}>${esc(m[0])}</span>`;
     last = m.index + m[0].length;
   }
   return html + esc(text.slice(last));
@@ -677,8 +703,9 @@ async function showArticle(aid, id) {
   view.innerHTML = `<div class="meta"><span class="secp">${esc(a.secName || a.sec)}</span>　${isNaN(d) ? '' : d.toLocaleDateString('ja-JP')}</div>
   <h2 class="headline">${esc(a.title)}</h2><div class="by">${[a.by, 'The Guardian', a.wc ? '約' + Math.max(1, Math.round(a.wc / 150)) + '分' : '', a.wc ? a.wc + '語' : ''].filter(Boolean).map(esc).join('<span>・</span>')}</div>
   <div class="tools"><button class="btn small ghost" id="allTr">和訳をすべて表示</button><button class="btn small ghost bmb${isBm(a.id) ? ' on' : ''}" data-bm="${esc(a.id)}">${IC.bm}<span>ブックマーク</span></button><span class="prep" id="prep"></span></div>
-  <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。色のついた単語は特に覚えたい単語です。</p>
-  <div id="paras">${a.paras.map((p, i) => `<div class="para" data-p="${i}"><p>${renderPara(p, a.study?.vocab)}</p><button class="trb" data-p="${i}">訳</button><div class="tr" hidden></div></div>`).join('')}</div>
+  <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。色のついた単語は特に覚えたい単語、下線は文法・熟語の解説つきです。</p>
+  <div id="paras">${a.paras.map((p, i) => `<div class="para" data-p="${i}"><p>${renderPara(p, a.study?.vocab, a.study?.points)}</p><button class="trb" data-p="${i}">訳</button><div class="tr" hidden></div></div>`).join('')}</div>
+  <div id="gp"></div>
   <div id="end" style="margin-top:10px"><button class="btn wide" id="toQuiz">小テストを受ける</button></div>
   <div class="src">記事: The Guardian（Guardian Open Platform）<br><a href="${esc(a.url)}" target="_blank" rel="noopener">The Guardianで元の記事を開く</a><br>記事の本文は端末に24時間だけ保存されます。</div>`;
   let showAll = false;
@@ -692,7 +719,7 @@ async function showArticle(aid, id) {
     prep(a, what).then(res => {
       a[what] = res;
       if (!live(id)) return;
-      if (what === 'tr') { fillTr(); } else { view.querySelectorAll('.para').forEach(el => { el.querySelector('p').innerHTML = renderPara(a.paras[+el.dataset.p], a.study.vocab); }); }
+      if (what === 'tr') { fillTr(); } else { view.querySelectorAll('.para').forEach(el => { el.querySelector('p').innerHTML = renderPara(a.paras[+el.dataset.p], a.study.vocab, a.study.points); }); fillPoints(); }
       status();
     }).catch(e => {
       if (!live(id)) return;
@@ -700,6 +727,9 @@ async function showArticle(aid, id) {
       $('#re-' + what).onclick = () => run(what);
     });
   };
+  const fillPoints = () => { const ps = a.study?.points || []; $('#gp').innerHTML = ps.length ? `<div class="h2">この記事の文法・表現</div><ul class="gpl">${ps.map((p, k) => `<li data-gp="${k}"><span class="kind">${esc(p.kind || '表現')}</span><b>${esc(p.title)}</b><div class="note">${esc(p.text)}</div></li>`).join('')}</ul>` : ''; };
+  $('#gp').onclick = e => { const li = e.target.closest('[data-gp]'); if (li) openPoint(a, +li.dataset.gp); };
+  fillPoints();
   fillTr();
   if (!a.tr) run('tr');
   if (!a.study) run('study');
@@ -722,6 +752,7 @@ async function showArticle(aid, id) {
       }
       if (best && bd < 24) w = best;
     }
+    if (w && w.dataset.g != null && a.study?.points?.[+w.dataset.g]) return openPoint(a, +w.dataset.g, w);
     if (w) openWord(a, w);
   };
   $('#allTr').onclick = () => { showAll = !showAll; view.querySelectorAll('.para').forEach(el => toggle(el, showAll)); $('#allTr').textContent = showAll ? '和訳をすべて隠す' : '和訳をすべて表示'; };
@@ -744,12 +775,15 @@ async function openWord(a, el) {
   const req = ++sheetReq;
   let entry, ctxWord = surface;
   if (el.dataset.v != null && a.study?.vocab?.[+el.dataset.v]) { entry = a.study.vocab[+el.dataset.v]; ctxWord = entry.w; }
-  const ck = a.id + '|' + surface.toLowerCase();
+  const lw = surface.toLowerCase(), lb = lw.replace(/['’]s$/, '');
+  const ck = a.id + '|' + lw;
   const cache = store.get('wcache', {});
   if (!entry && cache[ck]) entry = cache[ck];
   const ctx = { sentence, word: ctxWord, src: a.title, aid: a.id };
-  const gl = a.gloss || getArt(a.id)?.gloss || {};
-  const g = gl[surface.toLowerCase()] || gl[surface.toLowerCase().replace(/['’]s$/, '')];
+  const gl = a.gloss || getArt(a.id)?.gloss || {}, dict = getDict();
+  const g = gl[lw] || gl[lb] || dict[lw] || dict[lb];
+  const dc = store.get('dcache', {})[lw] || store.get('dcache', {})[lb];
+  if (!entry && dc) entry = { ...dc, w: surface, ...(g ? { ja: parseGloss(g).ja } : {}) }; // 前に調べた単語はAIを使わずに出す
   if (!entry && g) {
     // 先に作っておいた短い意味をすぐ出し、例文・派生語はあとから足す
     const partial = { w: surface, ...parseGloss(g), der: [], loading: true };
@@ -757,7 +791,7 @@ async function openWord(a, el) {
     let full;
     try { full = await aiWord(surface, sentence); } catch (e) { if (req === sheetReq) { const m = $('#more'); if (m) m.textContent = '例文・派生語は取得できませんでした（' + e.message + '）'; } return; }
     full = { ...full, ja: full.ja || partial.ja };
-    if (!DEMO) { const c = store.get('wcache', {}); c[ck] = full; store.set('wcache', c); }
+    saveDetail(lw, full);
     const cards = store.get('cards', {}), pk = cardKey(partial);
     if (cards[pk]) { const { w, ja, ...rest } = full; Object.assign(cards[pk], rest); store.set('cards', cards); }
     if (req === sheetReq) renderWordSheet(full, ctx, pk);
@@ -766,10 +800,44 @@ async function openWord(a, el) {
   if (!entry) {
     openSheet(`<div class="wd"><b>${esc(surface)}</b>${spk(surface)}</div><div class="status"><div class="spin"></div>意味を調べています…</div>`);
     try { entry = await aiWord(surface, sentence); } catch (e) { if (req === sheetReq) openSheet(errBox(e)); return; }
-    if (!DEMO) { const c = store.get('wcache', {}); const ks = Object.keys(c); if (ks.length > 800) for (const k of ks.slice(0, 200)) delete c[k]; c[ck] = entry; store.set('wcache', c); }
+    saveDetail(lw, entry);
   }
   if (req !== sheetReq) return;
   renderWordSheet(entry, ctx);
+}
+function saveDetail(w, e) {
+  if (DEMO || !e) return;
+  const c = store.get('dcache', {}), ks = Object.keys(c);
+  if (ks.length > 3000) for (const k of ks.slice(0, 500)) delete c[k];
+  c[w] = e; store.set('dcache', c);
+}
+/* 文法・表現のシート */
+function pointBody(p, ctx) {
+  return `<div class="wd"><span class="kind">${esc(p.kind || '表現')}</span></div>
+  <div class="wd" style="margin-top:6px"><b style="font-size:24px">${esc(p.title || p.w)}</b>${spk(p.text || p.title, 1)}</div>
+  <div class="mean" style="font-size:16px;font-weight:600;margin-top:8px">${esc(p.ja)}</div>
+  ${ctx?.sentence ? `<div class="blk"><h4>記事の文 ${spk(ctx.sentence, 1)}</h4><div class="en">${boldIn(ctx.sentence, p.text || '')}</div></div>` : ''}
+  ${p.ex ? `<div class="blk"><h4>例文 ${spk(p.ex, 1)}</h4><div class="en">${esc(p.ex)}</div><div class="note">${esc(p.exja)}</div></div>` : ''}`;
+}
+const pointKey = p => 'p:' + String(p.title || p.text).toLowerCase().trim();
+function openPoint(a, k, el) {
+  const p = a.study.points[k]; if (!p) return;
+  document.querySelectorAll('.w.sel').forEach(x => x.classList.remove('sel'));
+  if (el) el.classList.add('sel');
+  const para = a.paras.find(t => t.toLowerCase().includes(String(p.text).toLowerCase())) || '';
+  const sentence = para ? sentenceAt(para, para.toLowerCase().indexOf(String(p.text).toLowerCase())) : '';
+  const ctx = { sentence, src: a.title };
+  const has = !!store.get('cards', {})[pointKey(p)];
+  openSheet(pointBody(p, ctx) + `<button class="btn wide" id="addP" ${has ? 'disabled' : ''}>${has ? '復習に追加済み ✓' : '＋ 文法・表現の復習に追加'}</button>${el ? `<button class="btn ghost wide" id="toWord" style="margin-top:8px">単語「${esc(el.textContent)}」の意味を見る</button>` : ''}`);
+  $('#addP').onclick = () => { addPointCard(p, ctx); $('#addP').disabled = true; $('#addP').textContent = '復習に追加済み ✓'; toast('文法・表現の復習に追加しました'); };
+  if (el) $('#toWord').onclick = () => openWord(a, el);
+}
+function addPointCard(p, ctx) {
+  const cards = store.get('cards', {}), k = pointKey(p);
+  if (cards[k]) return false;
+  cards[k] = { type: 'p', w: p.title || p.text, text: p.text || '', kind: p.kind || '', ja: p.ja || '', ex: p.ex || '', exja: p.exja || '', ctx: ctx?.sentence || '', ctxWord: p.text || '', src: ctx?.src || '', added: Date.now(), level: 0, due: Date.now(), r: 0, l: 0 };
+  store.set('cards', cards); bump('add');
+  return true;
 }
 function boldIn(sentence, w) {
   const i = sentence.toLowerCase().indexOf(String(w).toLowerCase());
@@ -856,21 +924,30 @@ async function showQuiz(aid, id) {
 
 /* ========== 単語カード ========== */
 const IV = [0, 1, 3, 7, 14, 30];
+let cardTab = 'w';
 function showCards() {
   setTab('cards'); setHead('単語カード');
-  const cards = store.get('cards', {}), all = Object.entries(cards);
+  const cards = store.get('cards', {}), every = Object.entries(cards);
+  const isP = c => c.type === 'p';
+  const nW = every.filter(([, c]) => !isP(c)).length, nP = every.length - nW;
+  if (cardTab === 'p' && !nP && nW) cardTab = 'w';
+  const all = every.filter(([, c]) => (cardTab === 'p') === isP(c));
+  const unit = cardTab === 'p' ? '個' : '語', label = cardTab === 'p' ? '文法・表現' : '単語';
+  const tabs = `<div class="seg" style="margin-bottom:10px"><button data-ct="w" class="${cardTab === 'w' ? 'on' : ''}">単語（${nW}）</button><button data-ct="p" class="${cardTab === 'p' ? 'on' : ''}">文法・表現（${nP}）</button></div>`;
   const due = all.filter(([, c]) => (c.due || 0) <= Date.now());
   const weak = all.filter(([, c]) => !c.level);
-  if (!all.length) { view.innerHTML = `<div class="panel"><p>まだ単語がありません。</p><p class="note">記事の単語をタップして「単語カードに追加」を押すか、小テストで間違えた単語がここに入ります。</p></div>`; return; }
+  const bindTabs = () => { view.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-ct]'); if (b) { cardTab = b.dataset.ct; showCards(); } }; };
+  if (!all.length) { view.innerHTML = tabs + (cardTab === 'p' ? `<div class="panel"><p>まだ文法・表現がありません。</p><p class="note">記事の下線のところをタップして「文法・表現の復習に追加」を押すと、ここに入ります。</p></div>` : `<div class="panel"><p>まだ単語がありません。</p><p class="note">記事の単語をタップして「単語カードに追加」を押すか、小テストで間違えた単語がここに入ります。</p></div>`); bindTabs(); return; }
   all.sort((x, y) => (y[1].added || 0) - (x[1].added || 0));
-  view.innerHTML = `<div class="grid"><div class="cell"><b>${due.length}</b><span>今日の復習</span></div><div class="cell"><b>${all.length}</b><span>登録した単語</span></div></div>
+  view.innerHTML = tabs + `<div class="grid"><div class="cell"><b>${due.length}</b><span>今日の復習</span></div><div class="cell"><b>${all.length}</b><span>登録した${label}</span></div></div>
   <div style="margin:12px 0;display:grid;gap:8px">
-  <button class="btn wide" id="sDue" ${due.length ? '' : 'disabled'}>今日の復習をはじめる（${due.length}語）</button>
-  <div class="row"><button class="btn ghost" style="flex:1" id="sWeak" ${weak.length ? '' : 'disabled'}>苦手な単語（${weak.length}）</button><button class="btn ghost" style="flex:1" id="sAll">全部シャッフル</button></div></div>
+  <button class="btn wide" id="sDue" ${due.length ? '' : 'disabled'}>今日の復習をはじめる（${due.length}${unit}）</button>
+  <div class="row"><button class="btn ghost" style="flex:1" id="sWeak" ${weak.length ? '' : 'disabled'}>苦手な${label}（${weak.length}）</button><button class="btn ghost" style="flex:1" id="sAll">全部シャッフル</button></div></div>
   <p class="note">右スワイプ＝分かった、左スワイプ＝分からなかった。分かった単語は、だんだん間をあけて出てきます（1日→3日→1週間…）。</p>
-  <div class="h2">単語一覧</div>
+  <div class="h2">${label}の一覧</div>
   <ul class="wl">${all.map(([k, c]) => `<li><div class="t"><b>${esc(c.w)}</b> ${spk(c.w, 1)}<div>${esc(c.ja)}</div></div><span class="lv">${'●'.repeat(c.level || 0)}${'○'.repeat(5 - (c.level || 0))}</span><button class="x" data-del="${esc(k)}" aria-label="削除">×</button></li>`).join('')}</ul>`;
   const start = list => session(shuffle(list.map(([k]) => k)).slice(0, 30));
+  bindTabs();
   $('#sDue').onclick = () => start(due);
   $('#sWeak').onclick = () => start(weak);
   $('#sAll').onclick = () => start(all);
@@ -880,6 +957,9 @@ function showCards() {
     delete c[b.dataset.del]; store.set('cards', c); showCards();
   };
 }
+const front = c => c.type === 'p'
+  ? `<span class="kind">${esc(c.kind || '表現')}</span><div class="big" style="font-size:26px;margin-top:8px">${esc(c.w)}</div>${c.ctx ? `<div class="ctx">${boldIn(c.ctx, c.text || '')}</div>` : ''}<div class="hint">意味と使い方を思い浮かべてから、タップで答えを確認</div>`
+  : `<div class="big">${esc(c.w)}</div><div style="margin-top:10px">${spk(c.w)}</div>${c.ipa ? `<div class="note">${esc(c.ipa)}</div>` : ''}<div class="hint">意味を思い浮かべてから、タップで答えを確認</div>`;
 function session(keys) {
   setHead('単語カード', showCards);
   let i = 0, okN = 0; const ng = [];
@@ -889,12 +969,13 @@ function session(keys) {
     if (!c) { i++; return draw(); }
     view.innerHTML = `<div class="prog">${i + 1} / ${keys.length}</div>
     <div class="deck"><div class="fcard" id="fc"><div class="stamp ok">分かった</div><div class="stamp ng">分からない</div>
-      <div id="face"><div class="big">${esc(c.w)}</div><div style="margin-top:10px">${spk(c.w)}</div>${c.ipa ? `<div class="note">${esc(c.ipa)}</div>` : ''}<div class="hint">意味を思い浮かべてから、タップで答えを確認</div></div></div></div>
+      <div id="face">${front(c)}</div></div></div>
     <div class="swb"><button class="btn ng" id="bNg">✕ 分からない</button><button class="btn ok" id="bOk">○ 分かった</button></div>
     <p class="note" style="text-align:center">分かったら右へ、分からなかったら左へスワイプ</p>`;
     const fc = $('#fc');
     let flipped = false;
-    const flip = () => { flipped = !flipped; $('#face').innerHTML = flipped ? `<div style="text-align:left;width:100%">${wordBody(c, c.ctx ? { sentence: c.ctx, word: c.ctxWord || c.w } : null)}${c.src ? `<div class="note" style="margin-top:8px">出典: ${esc(c.src)}</div>` : ''}</div>` : `<div class="big">${esc(c.w)}</div><div style="margin-top:10px">${spk(c.w)}</div>${c.ipa ? `<div class="note">${esc(c.ipa)}</div>` : ''}<div class="hint">意味を思い浮かべてから、タップで答えを確認</div>`; fc.style.justifyContent = flipped ? 'flex-start' : 'center'; };
+    const back = c => c.type === 'p' ? pointBody(c, c.ctx ? { sentence: c.ctx } : null) : wordBody(c, c.ctx ? { sentence: c.ctx, word: c.ctxWord || c.w } : null);
+    const flip = () => { flipped = !flipped; $('#face').innerHTML = flipped ? `<div style="text-align:left;width:100%">${back(c)}${c.src ? `<div class="note" style="margin-top:8px">出典: ${esc(c.src)}</div>` : ''}</div>` : front(c); fc.style.justifyContent = flipped ? 'flex-start' : 'center'; };
     const answer = ok => {
       const cards = store.get('cards', {}), cc = cards[keys[i]];
       if (cc) {
@@ -1072,7 +1153,10 @@ const demoData = {
         { kind: 'content', q: 'What did the council promise?', choices: ['To check the effects after the first year', 'To give shops free parking', 'To cancel the plan if anyone complains', 'To finish the work in six months'], a: 0, why: '第4段落の pledged to review the impact after the first year（最初の1年後に影響を検証すると約束）です。' },
         { kind: 'vocab', w: 'deter', q: '“deter” の記事での意味は？', choices: ['思いとどまらせる、遠ざける', '引きつける', '数える', '案内する'], a: 0, why: 'reduced parking could deter customers は「駐車場が減ると客を遠ざけかねない」という意味です。' },
         { kind: 'vocab', w: 'footfall', q: '“footfall” の記事での意味は？', choices: ['人通り、来客数', '交通事故', '道路の幅', '売上の税金'], a: 0, why: 'boosted footfall は「人通りを増やした」。店や地域に来る人の数を表す語です。' },
-        { kind: 'vocab', w: 'scheme', q: '“scheme” の記事での意味は？', choices: ['計画、事業', '地図', '会議', '反対運動'], a: 0, why: 'イギリス英語の scheme は公的な「計画・事業」の意味でよく使われます。' }] }
+        { kind: 'vocab', w: 'scheme', q: '“scheme” の記事での意味は？', choices: ['計画、事業', '地図', '会議', '反対運動'], a: 0, why: 'イギリス英語の scheme は公的な「計画・事業」の意味でよく使われます。' }],
+      points: [
+        { text: 'is expected to be completed', kind: '文法', title: 'be expected to do', ja: '「〜する見込みだ、〜すると予想されている」。ニュースで予定や見通しを伝えるときによく使う。ここでは受け身の be completed と組み合わさっている。', ex: 'The new station is expected to open next year.', exja: '新駅は来年開業する見込みだ。' },
+        { text: 'rather than reduced it', kind: '構文', title: 'A rather than B', ja: '「BではなくA」。比べて片方を選ぶ言い方。ここでは「人通りを減らしたのではなく、むしろ増やした」。', ex: 'She chose to walk rather than take a taxi.', exja: '彼女はタクシーに乗らずに歩くことにした。' }] }
   },
   'demo/sleep-study': {
     titleJa: '睡眠が短い人は風邪をひきやすい？ 研究結果',
@@ -1103,7 +1187,10 @@ const demoData = {
         { kind: 'content', q: 'Which advice do experts give?', choices: ['Keep a regular bedtime and use screens less at night', 'Sleep only on weekends', 'Drink coffee before bed', 'Exercise late at night'], a: 0, why: '第4段落に、寝る時刻を一定にし、夜の画面使用を控えるとあります。' },
         { kind: 'vocab', w: 'cautioned', q: '“cautioned” の記事での意味は？', choices: ['注意を促した', '祝った', '否定した', '発明した'], a: 0, why: 'The authors cautioned that … は「著者らは…と注意を促した」。' },
         { kind: 'vocab', w: 'reinforced', q: '“reinforced” の記事での意味は？', choices: ['裏づけた、強めた', '弱めた', '取り消した', '隠した'], a: 0, why: 'reinforced the importance of rest は「休息の大切さを裏づけた」。' },
-        { kind: 'vocab', w: 'consistent', q: '“consistent” の記事での意味は？', choices: ['一定の、一貫した', '遅い', '短い', '新しい'], a: 0, why: 'a consistent bedtime は「毎日同じ（一定の）就寝時刻」。' }] }
+        { kind: 'vocab', w: 'consistent', q: '“consistent” の記事での意味は？', choices: ['一定の、一貫した', '遅い', '短い', '新しい'], a: 0, why: 'a consistent bedtime は「毎日同じ（一定の）就寝時刻」。' }],
+      points: [
+        { text: 'may be more likely to catch', kind: '文法', title: 'be likely to do', ja: '「〜しそうだ、〜する可能性が高い」。more を入れると「より〜しやすい」。研究結果を慎重に伝える may と一緒によく使われる。', ex: 'Prices are likely to rise next month.', exja: '来月は物価が上がりそうだ。' },
+        { text: 'a link rather than proof of cause', kind: '慣用表現', title: 'a link, not proof of cause', ja: '「関連はあるが、原因だとは証明されていない」。科学ニュースで必ずと言っていいほど出てくる言い回し（相関と因果の区別）。', ex: 'The data shows a link, not proof of cause.', exja: 'データが示すのは関連であって、因果の証明ではない。' }] }
   }
 };
 function seedDemo() {
@@ -1138,7 +1225,7 @@ if (MOCK) {
       if (/Translate these English news headlines/.test(prompt)) { const n = +prompt.match(/exactly (\d+) strings/)[1]; out = { t: Array.from({ length: n }, (_, i) => `確認用の見出し ${i + 1}`) }; }
       else if (/For EACH word in the list/.test(prompt)) { const ws = prompt.split('Words: ')[1].split(', '); out = { g: Object.fromEntries(ws.map(w => [w.trim(), '名詞|確認用「' + w.trim() + '」'])) }; }
       else if (/Translate each numbered/.test(prompt)) { const n = +prompt.match(/exactly (\d+) strings/)[1]; out = { t: Array.from({ length: n }, (_, i) => `（確認用の訳 ${i + 1}）`) }; }
-      else if (/"vocab":\[/.test(prompt)) out = { vocab: [{ w: 'tackle', lemma: 'tackle', pos: '動詞', ipa: '/ˈtækl/', ja: '取り組む', other: 'タックルする', ex: 'We must tackle this problem.', exja: 'この問題に取り組まねばならない。', der: [{ w: 'tackler', pos: '名詞', ja: 'タックルする人' }] }, { w: 'go far enough', lemma: 'go far enough', pos: '熟語', ipa: '', ja: '十分である', other: '', ex: 'The plan does not go far enough.', exja: 'その計画は不十分だ。', der: [] }], quiz: [{ kind: 'content', q: 'What did the government announce?', choices: ['A plan on energy prices', 'A new airport', 'A sports event', 'A school holiday'], a: 0, why: '第1段落。' }, { kind: 'vocab', w: 'tackle', q: '“tackle” の記事での意味は？', choices: ['取り組む', '避ける', '売る', '描く'], a: 0, why: 'tackle rising energy prices＝高騰に取り組む。' }] };
+      else if (/"vocab":\[/.test(prompt)) out = { vocab: [{ w: 'tackle', lemma: 'tackle', pos: '動詞', ipa: '/ˈtækl/', ja: '取り組む', other: 'タックルする', ex: 'We must tackle this problem.', exja: 'この問題に取り組まねばならない。', der: [{ w: 'tackler', pos: '名詞', ja: 'タックルする人' }] }, { w: 'go far enough', lemma: 'go far enough', pos: '熟語', ipa: '', ja: '十分である', other: '', ex: 'The plan does not go far enough.', exja: 'その計画は不十分だ。', der: [] }], points: [{ text: 'did not go far enough', kind: '慣用表現', title: 'not go far enough', ja: '「十分ではない、手ぬるい」。対策や改革が物足りないと批判するときの決まった言い方。', ex: 'The new rules do not go far enough.', exja: '新しい規則は不十分だ。' }], quiz: [{ kind: 'content', q: 'What did the government announce?', choices: ['A plan on energy prices', 'A new airport', 'A sports event', 'A school holiday'], a: 0, why: '第1段落。' }, { kind: 'vocab', w: 'tackle', q: '“tackle” の記事での意味は？', choices: ['取り組む', '避ける', '売る', '描く'], a: 0, why: 'tackle rising energy prices＝高騰に取り組む。' }] };
       else { const w = prompt.match(/tapped the word "([^"]+)"/)[1]; out = { w, lemma: w.toLowerCase(), pos: '名詞', ipa: '/test/', ja: '確認用の意味', other: '', phrase: { text: '', ja: '' }, ex: 'An example with ' + w + '.', exja: '例文の訳', der: [{ w: w + 'ness', pos: '名詞', ja: '派生語' }] }; }
       return J({ candidates: [{ content: { parts: [{ text: '```json\n' + JSON.stringify(out) + '\n```' }] } }] });
     }
@@ -1149,6 +1236,7 @@ if (MOCK) {
 /* ========== 起動 ========== */
 $('#demoTag').hidden = !DEMO && !MOCK; if (MOCK) $('#demoTag').textContent = '確認用';
 prune();
+if (hasKeys()) syncDict();
 route();
 </script>
 </body>
