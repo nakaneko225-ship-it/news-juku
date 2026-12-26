@@ -1,6 +1,90 @@
 {
- "updated": 1798302878325,
+ "updated": 1798324295269,
  "items": [
+  {
+   "id": "675ee1e1969e",
+   "genre": "スポーツ",
+   "title": "中井亜美が初V 全日本フィギュア",
+   "origTitle": "中井亜美が初V 全日本フィギュア",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607739?source=rss",
+   "date": "2026-12-26T22:24:28.000Z",
+   "collectedAt": 1798324295269,
+   "gist": "フィギュアスケート全日本選手権で中井亜美が初優勝した",
+   "level": "ふつう"
+  },
+  {
+   "id": "9fa91fcb6bd8",
+   "genre": "エンタメ",
+   "title": "指骨折の渡辺翔太 鎮痛剤飲み公演",
+   "origTitle": "指骨折の渡辺翔太 鎮痛剤飲み公演",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607738?source=rss",
+   "date": "2026-12-26T22:23:47.000Z",
+   "collectedAt": 1798324295269,
+   "gist": "Snow Manがドームツアー東京ドーム公演最終日を開催し、指骨折中の渡辺翔太が鎮痛剤を飲みながら出演した。",
+   "level": "ふつう"
+  },
+  {
+   "id": "63a86ab0d595",
+   "genre": "社会",
+   "title": "JR横須賀線全線で運転見合わせ",
+   "origTitle": "JR横須賀線全線で運転見合わせ",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261227de98389",
+   "date": "2026-12-26T21:55:47.000Z",
+   "collectedAt": 1798324295269,
+   "gist": "JR横須賀線は、逗子駅と鎌倉駅間の人身事故により全線で運転を見合わせています。",
+   "level": "ふつう"
+  },
+  {
+   "id": "dd7aa54808c6",
+   "genre": "社会",
+   "title": "名古屋連続強盗 「1億円以上持参を」やりとり詳細明らかに",
+   "origTitle": "名古屋連続強盗 「1億円以上持参を」やりとり詳細明らかに",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261227de98338",
+   "date": "2026-12-26T20:22:20.000Z",
+   "collectedAt": 1798324295269,
+   "gist": "名古屋の路上で腕時計買い取り業者が狙われた連続強盗事件で、現場に呼び出した人物のやり取りの詳細が明らかになった。",
+   "level": "ふつう"
+  },
+  {
+   "id": "e52905e72842",
+   "genre": "社会",
+   "title": "大雪の影響 新千歳空港では便が欠航の利用客らが一夜過ごす",
+   "origTitle": "大雪の影響 新千歳空港では便が欠航の利用客らが一夜過ごす",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261227de98348",
+   "date": "2026-12-26T20:14:00.000Z",
+   "collectedAt": 1798324295269,
+   "gist": "大雪の影響で北海道の新千歳空港では便が欠航し利用客が空港内で一夜を過ごした。",
+   "level": "ふつう"
+  },
+  {
+   "id": "7c878dcc93e6",
+   "genre": "国際",
+   "title": "ゼレンスキー大統領 “ロシアが大規模攻撃を準備”",
+   "origTitle": "ゼレンスキー大統領 “ロシアが大規模攻撃を準備”",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261227de98359",
+   "date": "2026-12-26T20:09:38.000Z",
+   "collectedAt": 1798324295269,
+   "gist": "ウクライナのゼレンスキー大統領がロシアによる大規模攻撃への準備を指摘した。",
+   "level": "ふつう"
+  },
+  {
+   "id": "60e1cf22d3dc",
+   "genre": "経済",
+   "title": "ジャングリア 最大の敵は「時間」",
+   "origTitle": "ジャングリア 最大の敵は「時間」",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607664?source=rss",
+   "date": "2026-12-26T04:51:02.000Z",
+   "collectedAt": 1798324295269,
+   "gist": "開業から苦戦が続くジャングリア沖縄で、1カ月にわたる制限なしの潜入取材が行われた。",
+   "level": "ふつう"
+  },
   {
    "id": "3852fcabed6a",
    "genre": "社会",
