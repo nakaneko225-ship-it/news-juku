@@ -1,6 +1,90 @@
 {
- "updated": 1798292555177,
+ "updated": 1798302878325,
  "items": [
+  {
+   "id": "3852fcabed6a",
+   "genre": "社会",
+   "title": "スーパーで売られていた「ホテイウオ」水族館で人気者に 富山",
+   "origTitle": "スーパーで売られていた「ホテイウオ」水族館で人気者に 富山",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261226de98310",
+   "date": "2026-12-26T14:59:16.000Z",
+   "collectedAt": 1798302878325,
+   "gist": "富山のスーパーで売られていたホテイウオが水族館で人気者に",
+   "level": "ふつう"
+  },
+  {
+   "id": "38028be58e2e",
+   "genre": "経済",
+   "title": "短期養殖マグロ 飲食店に広がり",
+   "origTitle": "短期養殖マグロ 飲食店に広がり",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607736?source=rss",
+   "date": "2026-12-26T14:54:02.000Z",
+   "collectedAt": 1798302878325,
+   "gist": "育成期間が短い「短期養殖クロマグロ」が、手頃な価格と高い品質で飲食店や小売店に広がっています。",
+   "level": "ふつう"
+  },
+  {
+   "id": "0a7fa94e29f6",
+   "genre": "社会",
+   "title": "大雪 専門家「厚さ数センチの圧雪路面でスタックのおそれ」",
+   "origTitle": "大雪 専門家「厚さ数センチの圧雪路面でスタックのおそれ」",
+   "source": "NHK",
+   "url": "https://news.web.nhk/newsweb/na/nd-20261226de98299",
+   "date": "2026-12-26T14:48:29.000Z",
+   "collectedAt": 1798302878325,
+   "gist": "大雪の際、厚さ数センチの圧雪路面でもくぼみがあれば車がスタックするおそれがあると専門家が指摘しました。",
+   "level": "ふつう"
+  },
+  {
+   "id": "1a0757118ff4",
+   "genre": "経済",
+   "title": "中古家電 外国人バイヤーが熱視線",
+   "origTitle": "中古家電 外国人バイヤーが熱視線",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607735?source=rss",
+   "date": "2026-12-26T14:38:49.000Z",
+   "collectedAt": 1798302878325,
+   "gist": "日本の中古家電を買い求める外国人バイヤーがオークション市場で存在感を高めている。",
+   "level": "ふつう"
+  },
+  {
+   "id": "b4fc53d1e2a0",
+   "genre": "社会",
+   "title": "自民道県連 パーティー開催大幅増",
+   "origTitle": "自民道県連 パーティー開催大幅増",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607734?source=rss",
+   "date": "2026-12-26T14:22:23.000Z",
+   "collectedAt": 1798302878325,
+   "gist": "自民党の道県連による政治資金パーティーの開催が大幅に増加しました。",
+   "level": "ふつう"
+  },
+  {
+   "id": "b001a8d6e23f",
+   "genre": "エンタメ",
+   "title": "M!LK佐野涙 5大ドームツアー決定",
+   "origTitle": "M!LK佐野涙 5大ドームツアー決定",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607726?source=rss",
+   "date": "2026-12-26T13:48:55.000Z",
+   "collectedAt": 1798302878325,
+   "gist": "アイドルグループ「M！LK」が来年10月から2028年にかけて5大ドームツアーの実施を発表した。",
+   "level": "ふつう"
+  },
+  {
+   "id": "6fdc05d9cafd",
+   "genre": "エンタメ",
+   "title": "NEWS加藤シゲアキ 27日活動再開",
+   "origTitle": "NEWS加藤シゲアキ 27日活動再開",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6607717?source=rss",
+   "date": "2026-12-26T12:15:42.000Z",
+   "collectedAt": 1798302878325,
+   "gist": "NEWSの加藤シゲアキが明日27日から活動を再開すると発表された。",
+   "level": "ふつう"
+  },
   {
    "id": "8c896209b306",
    "genre": "スポーツ",
