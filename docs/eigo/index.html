@@ -74,6 +74,10 @@ nav#tabs a.on .ic{stroke-width:2.3}
 .badge.ok{background:transparent;border:1px solid var(--ok);color:var(--ok)}
 .duebar{display:flex;justify-content:space-between;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px;text-decoration:none;color:var(--acc);font-weight:600;margin:8px 0}
 details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
+.pitem{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;text-decoration:none;color:var(--ink);box-shadow:var(--shadow)}
+.pitem b{display:block;font-size:15px;line-height:1.45;margin-top:2px}
+.pitem .pen{display:block;font-size:13px;color:var(--sub);margin-top:2px;line-height:1.4}
+.pitem .sec{font-size:11px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.04em}
 .old a{display:block;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:15px}
 /* article */
 .meta{font-size:13px;color:var(--sub)}
@@ -587,14 +591,19 @@ async function ensureBody(a) {
   delete a.tr; saveArt(a); return a;
 }
 function prune() {
-  const days = store.get('days', {}), cut = dayAdd(today(), -14);
+  // 見出しなどは約半年残す（過去の記事一覧用）。本文と和訳は24時間で消し、開いたときに取り直す
+  const days = store.get('days', {}), cut = dayAdd(today(), -183), light = dayAdd(today(), -14);
   const bm = store.get('bm', {});
   for (const d of Object.keys(days)) if (d < cut) { for (const id of days[d]) if (!bm[id]) store.del(akey(id)); delete days[d]; }
   store.set('days', days);
   if (DEMO) return;
+  const oldIds = new Set(Object.entries(days).filter(([d]) => d < light).flatMap(([, ids]) => ids));
   for (const k of store.keys()) if (k.startsWith('a.')) {
-    const a = store.get(k);
-    if (a?.paras && Date.now() - (a.fetchedAt || 0) > DAY) { delete a.paras; delete a.tr; store.set(k, a); }
+    const a = store.get(k); if (!a) continue;
+    let ch = false;
+    if (a.paras && Date.now() - (a.fetchedAt || 0) > DAY) { delete a.paras; delete a.tr; ch = true; }
+    if (oldIds.has(a.id) && !bm[a.id] && (a.gloss || a.study)) { delete a.gloss; delete a.study; ch = true; } // 2週間より前の記事は、単語の意味とテストも開いたときに作り直す
+    if (ch) store.set(k, a);
   }
 }
 
@@ -820,6 +829,7 @@ function route() {
   if (r === 'q') return showQuiz(arg, id);
   if (r === 'cards') return showCards();
   if (r === 'stats') return showStats();
+  if (r === 'past') return showPast();
   if (r === 'settings') return showSettings();
   return showHome(id);
 }
@@ -856,7 +866,8 @@ async function showHome(id, force) {
   }
   const days = store.get('days', {});
   const past = Object.keys(days).filter(d => d < today()).sort().reverse();
-  if (past.length) $('#old').innerHTML = `<details><summary>これまでの記事</summary><div class="old">${past.map(d => `<div class="note" style="margin-top:10px">${jpDate(d)}</div>` + days[d].map(getArt).filter(Boolean).map(a => `<a href="#/a/${encodeURIComponent(a.id)}">${a.readAt ? '✓ ' : ''}${esc(a.titleJa || a.title)}${a.quiz ? ` <span class="note">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}</a>`).join('')).join('')}</div></details>`;
+  const pastN = past.reduce((n, d) => n + days[d].filter(i => getArt(i)).length, 0);
+  if (pastN) $('#old').innerHTML = `<a class="duebar" href="#/past" style="margin-top:16px"><span>🗂️ 過去の記事 <b>${pastN}本</b></span><span>一覧を見る ›</span></a>`;
 }
 function artCard(a, i) {
   const min = Math.max(1, Math.round(a.wc / 150));
@@ -893,6 +904,24 @@ function toggleBm(id) {
   renderBm();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-bm]'); if (b) { e.preventDefault(); e.stopPropagation(); toggleBm(b.dataset.bm); } }, true);
+/* ========== 過去の記事 ========== */
+function showPast() {
+  setTab('home'); setHead('過去の記事', '#/');
+  const days = store.get('days', {}), bm = store.get('bm', {});
+  const f = store.get('pastF', 'all'), qy = (showPast.q || '').trim().toLowerCase();
+  const pass = a => (f === 'unread' ? !a.readAt : f === 'read' ? !!a.readAt : f === 'bm' ? !!bm[a.id] : true) && (!qy || (a.title + ' ' + (a.titleJa || '') + ' ' + (a.secName || '')).toLowerCase().includes(qy));
+  const groups = Object.keys(days).sort().reverse().map(d => [d, days[d].map(getArt).filter(Boolean)]).filter(([, l]) => l.length);
+  const all = groups.reduce((n, [, l]) => n + l.length, 0);
+  const shown = groups.map(([d, l]) => [d, l.filter(pass)]).filter(([, l]) => l.length);
+  const item = a => `<a class="pitem" href="#/a/${encodeURIComponent(a.id)}"><div class="sec">${esc(a.secName || a.sec || '')}</div><b>${esc(a.titleJa || a.title)}</b>${a.titleJa ? `<span class="pen">${esc(a.title)}</span>` : ''}
+    <div class="badges">${a.wc ? `<span class="mt">${a.wc}語</span>` : ''}${a.readAt ? '<span class="badge ok">読んだ ✓</span>' : ''}${a.quiz ? `<span class="badge ok">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}${bm[a.id] ? '<span class="badge">ブックマーク</span>' : ''}</div></a>`;
+  view.innerHTML = `<div class="seg">${[['all', '全部'], ['unread', 'まだ'], ['read', '読んだ'], ['bm', '保存']].map(([k, l]) => `<button data-f="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  <input id="pq" type="search" placeholder="見出しで探す（英語・日本語）" value="${esc(showPast.q || '')}" style="width:100%;margin-top:10px;font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px">
+  <p class="note">これまでの${all}本。開くと本文を取り直し、和訳や単語の意味も必要なら作り直します（AIの呼び出しが少し増えます）。見出しは約半年残ります。</p>
+  <div id="plist">${shown.length ? shown.map(([d, l]) => `<div class="h2" style="font-size:16px">${d === today() ? '今日' : d === dayAdd(today(), -1) ? '昨日' : jpDate(d)}</div>${l.map(item).join('')}`).join('') : '<div class="status">当てはまる記事はありません</div>'}</div>`;
+  view.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { store.set('pastF', b.dataset.f); showPast(); } };
+  $('#pq').oninput = e => { showPast.q = e.target.value; clearTimeout(showPast.t); showPast.t = setTimeout(() => { const pos = e.target.selectionStart; showPast(); const el = $('#pq'); el.focus(); try { el.setSelectionRange(pos, pos); } catch {} }, 250); };
+}
 function renderBm() {
   const el = $('#bml'); if (!el) return;
   const list = Object.values(store.get('bm', {})).sort((x, y) => (y.at || 0) - (x.at || 0));
@@ -978,7 +1007,7 @@ async function showArticle(aid, id) {
   <div id="paras">${a.paras.map((p, i) => `<div class="para" data-p="${i}"><p>${renderPara(p, a.study?.vocab, a.study?.points)}</p><button class="trb" data-p="${i}">訳</button><div class="tr" hidden></div></div>`).join('')}</div>
   <div id="gp"></div>
   <div id="end" style="margin-top:10px"><button class="btn wide" id="toQuiz">小テストを受ける</button></div>
-  <div class="src">記事: The Guardian（Guardian Open Platform）<br><a href="${esc(a.url)}" target="_blank" rel="noopener">The Guardianで元の記事を開く</a><br>記事の本文は端末に24時間だけ保存されます。</div>`;
+  <div class="src">記事: The Guardian（Guardian Open Platform）<br><a href="${esc(a.url)}" target="_blank" rel="noopener">The Guardianで元の記事を開く</a><br>記事の本文は端末に24時間だけ保存されます。見出しは残るので「過去の記事」からいつでも開き直せます（本文と和訳はそのとき取り直します）。</div>`;
   let showAll = false;
   const fillTr = () => { if (!a.tr) return; view.querySelectorAll('.para').forEach(el => { el.querySelector('.tr').textContent = a.tr[+el.dataset.p] || ''; }); };
   const status = () => {
@@ -1361,6 +1390,7 @@ function showStats() {
   <div class="h2">カレンダー</div><div class="panel" id="calbox">${calHTML(stk)}</div>
   <div class="h2">バッジ（${BADGES.filter(b => bh[b.id]).length}/${BADGES.length}）</div>
   <div class="panel"><div class="bdg">${BADGES.map(b => `<div class="${bh[b.id] ? '' : 'no'}"><i>${b.ic}</i>${esc(b.t)}</div>`).join('')}</div></div>
+  <a class="duebar" href="#/past"><span>🗂️ 過去の記事</span><span>一覧を見る ›</span></a>
   <div class="h2">学習の推移（${pname}）</div>
   <div class="panel"><div class="bars${cols.length > 14 ? ' many' : ''}">${cols.map(c => `<div title="${c.k}">${c.read && cols.length <= 14 ? '📰' : ''}<i class="${c.v ? '' : 'zero'}${c.now ? ' now' : ''}" style="height:${Math.round(c.v / max * 90)}%"></i>${c.lab}</div>`).join('')}</div>
   <p class="note" style="margin:6px 0 0">棒の高さは学習量（記事・テスト・カード）。${cols.length <= 14 ? (per === 'all' ? '📰は記事を読んだ月。' : '📰は記事を読んだ日。') : ''}</p></div>
