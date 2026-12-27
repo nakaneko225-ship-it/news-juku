@@ -866,7 +866,7 @@ async function showHome(id, force) {
   }
   const days = store.get('days', {});
   const past = Object.keys(days).filter(d => d < today()).sort().reverse();
-  const pastN = past.reduce((n, d) => n + days[d].filter(i => getArt(i)).length, 0);
+  const tdIds = new Set(days[today()] || []), pastN = new Set(past.flatMap(d => days[d]).filter(i => !tdIds.has(i) && getArt(i))).size;
   if (pastN) $('#old').innerHTML = `<a class="duebar" href="#/past" style="margin-top:16px"><span>🗂️ 過去の記事 <b>${pastN}本</b></span><span>一覧を見る ›</span></a>`;
 }
 function artCard(a, i) {
@@ -910,7 +910,8 @@ function showPast() {
   const days = store.get('days', {}), bm = store.get('bm', {});
   const f = store.get('pastF', 'all'), qy = (showPast.q || '').trim().toLowerCase();
   const pass = a => (f === 'unread' ? !a.readAt : f === 'read' ? !!a.readAt : f === 'bm' ? !!bm[a.id] : true) && (!qy || (a.title + ' ' + (a.titleJa || '') + ' ' + (a.secName || '')).toLowerCase().includes(qy));
-  const groups = Object.keys(days).sort().reverse().map(d => [d, days[d].map(getArt).filter(Boolean)]).filter(([, l]) => l.length);
+  const seen = new Set(); // 同じ記事が何日かに出たときは、新しい日のほうにだけ載せる
+  const groups = Object.keys(days).sort().reverse().map(d => [d, days[d].filter(i => !seen.has(i) && seen.add(i)).map(getArt).filter(Boolean)]).filter(([, l]) => l.length);
   const all = groups.reduce((n, [, l]) => n + l.length, 0);
   const shown = groups.map(([d, l]) => [d, l.filter(pass)]).filter(([, l]) => l.length);
   const item = a => `<a class="pitem" href="#/a/${encodeURIComponent(a.id)}"><div class="sec">${esc(a.secName || a.sec || '')}</div><b>${esc(a.titleJa || a.title)}</b>${a.titleJa ? `<span class="pen">${esc(a.title)}</span>` : ''}
