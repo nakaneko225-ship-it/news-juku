@@ -97,6 +97,8 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .nx{font-size:11px;color:var(--sub);white-space:nowrap}
 .w.g{text-decoration:underline;text-decoration-color:var(--acc2);text-decoration-thickness:2px;text-underline-offset:4px}
 .gpl{list-style:none;padding:0;margin:0}.gpl li{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.gpl li b{font-family:Georgia,serif}
+.cefr{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;line-height:1.5;letter-spacing:.02em;border:1px solid currentColor}
+.cefr.cA{color:var(--ok)}.cefr.cB{color:var(--acc2)}.cefr.cC{color:#b5548a}
 .kind{font-size:11px;font-weight:700;color:var(--accInk);background:var(--acc2);border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:1px}
 .trb{border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:12px;padding:3px 12px;margin-top:6px;color:var(--acc);font-weight:600}
 .tr{font-size:15px;line-height:1.7;color:var(--sub);background:var(--card);border-left:3px solid var(--acc);padding:8px 12px;margin-top:6px;border-radius:0 8px 8px 0}
@@ -1175,8 +1177,32 @@ function boldIn(sentence, w) {
   return esc(sentence.slice(0, i)) + '<b>' + esc(sentence.slice(i, i + w.length)) + '</b>' + esc(sentence.slice(i + w.length));
 }
 const cardKey = e => String(e.lemma || e.w).toLowerCase().trim();
+/* ========== 単語のレベル（CEFR-J Wordlist と Octanove C1/C2 のリスト。AIは使わない） ========== */
+let CEFR = null;
+const cefrReady = fetch('cefr.json').then(r => r.ok ? r.json() : null).then(j => { CEFR = j; }).catch(() => {});
+const POSJ = [[/助動詞|動詞/, 'v'], [/名詞/, 'n'], [/形容詞/, 'a'], [/副詞/, 'r'], [/前置詞/, 'p'], [/接続詞/, 'c'], [/代名詞/, 'pr'], [/冠詞|限定詞|決定詞/, 'd'], [/数詞/, 'nu'], [/間投詞|感嘆詞/, 'i']];
+const LVS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+function cefrOf(w, lemma, posJa) {
+  if (!CEFR || !w) return '';
+  const tries = [];
+  for (const x of [lemma, w]) {
+    if (!x) continue;
+    const b = String(x).toLowerCase().trim().replace(/['’]s$/, '');
+    tries.push(b);
+  }
+  const b = tries[tries.length - 1];
+  if (b && !/ /.test(b)) tries.push(b.replace(/ies$/, 'y'), b.replace(/ied$/, 'y'), b.replace(/es$/, ''), b.replace(/s$/, ''), b.replace(/ed$/, ''), b.replace(/d$/, ''), b.replace(/ing$/, ''), b.replace(/ing$/, 'e'), b.replace(/(.)\1(ed|ing)$/, '$1'), b.replace(/ly$/, ''));
+  const hit = tries.map(t => CEFR[t]).find(Boolean);
+  if (!hit) return '';
+  if (typeof hit === 'string') return hit;
+  const pc = (POSJ.find(([re]) => re.test(posJa || '')) || [])[1];
+  if (pc && hit[pc]) return hit[pc];
+  const ls = Object.values(hit).sort((x, y) => LVS.indexOf(x) - LVS.indexOf(y));
+  return ls[0] === ls[ls.length - 1] ? ls[0] : ls[0] + '–' + ls[ls.length - 1];
+}
+const lvBadge = (w, lemma, pos) => { const l = cefrOf(w, lemma, pos); return l ? `<span class="cefr c${l[0]}" title="CEFRレベル（目安）">${l}</span>` : ''; };
 function wordBody(e, ctx) {
-  return `<div class="wd"><b>${esc(e.w)}</b>${spk(e.w)}</div>
+  return `<div class="wd"><b>${esc(e.w)}</b>${spk(e.w)}${lvBadge(e.w, e.lemma, e.pos)}</div>
   <div class="sub2">${esc([e.ipa, e.pos, e.lemma && e.lemma.toLowerCase() !== String(e.w).toLowerCase() ? '原形: ' + e.lemma : ''].filter(Boolean).join('　'))}</div>
   <div class="mean">${esc(e.ja)}</div>
   ${e.phrase?.text ? `<div class="blk"><h4>熟語</h4><b class="en">${esc(e.phrase.text)}</b> ${spk(e.phrase.text, 1)}　${esc(e.phrase.ja)}</div>` : ''}
@@ -1184,7 +1210,7 @@ function wordBody(e, ctx) {
   ${ctx?.sentence ? `<div class="blk"><h4>記事の文 ${spk(ctx.sentence, 1)}</h4><div class="en">${boldIn(ctx.sentence, ctx.word)}</div></div>` : ''}
   ${e.ex ? `<div class="blk"><h4>例文 ${spk(e.ex, 1)}</h4><div class="en">${esc(e.ex)}</div><div class="note">${esc(e.exja)}</div></div>` : ''}
   ${e.loading ? `<div class="note" id="more" style="margin:10px 0"><span class="spin" style="width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:-1px"></span> 例文・派生語を読み込み中…</div>` : ''}
-  ${e.der?.length ? `<div class="blk"><h4>派生語</h4><ul class="der">${e.der.map(d => `<li><b>${esc(d.w)}</b>${spk(d.w, 1)}<span class="pos">${esc(d.pos)}</span><span>${esc(d.ja)}</span></li>`).join('')}</ul></div>` : ''}`;
+  ${e.der?.length ? `<div class="blk"><h4>派生語</h4><ul class="der">${e.der.map(d => `<li><b>${esc(d.w)}</b>${spk(d.w, 1)}${lvBadge(d.w, '', d.pos)}<span class="pos">${esc(d.pos)}</span><span>${esc(d.ja)}</span></li>`).join('')}</ul></div>` : ''}`;
 }
 function renderWordSheet(e, ctx, altKey) {
   const k = cardKey(e), cs = store.get('cards', {});
@@ -1277,7 +1303,7 @@ function showCards() {
   <div class="row"><button class="btn ghost" style="flex:1" id="sWeak" ${weak.length ? '' : 'disabled'}>苦手な${label}（${weak.length}）</button><button class="btn ghost" style="flex:1" id="sAll">全部シャッフル</button></div></div>
   <p class="note">右スワイプ＝分かった、左スワイプ＝分からなかった。分かったものも忘れた頃にまた出ます（1日後→3日後→1週間後→2週間後→1か月後→2か月後）。分からなかったものは今日の復習に残り、間隔は最初からやり直しです。</p>
   <div class="h2">${label}の一覧</div>
-  <ul class="wl">${all.map(([k, c]) => `<li><div class="t"><b>${esc(c.w)}</b> ${spk(c.w, 1)}<div>${esc(c.ja)}</div></div><span class="lv">${'●'.repeat(Math.min(5, c.level || 0))}${'○'.repeat(5 - Math.min(5, c.level || 0))}<br><span class="nx">次: ${nextLabel(c)}</span></span><button class="x" data-del="${esc(k)}" aria-label="削除">×</button></li>`).join('')}</ul>`;
+  <ul class="wl">${all.map(([k, c]) => `<li><div class="t"><b>${esc(c.w)}</b> ${spk(c.w, 1)}${c.type === 'p' ? '' : lvBadge(c.w, c.lemma, c.pos)}<div>${esc(c.ja)}</div></div><span class="lv">${'●'.repeat(Math.min(5, c.level || 0))}${'○'.repeat(5 - Math.min(5, c.level || 0))}<br><span class="nx">次: ${nextLabel(c)}</span></span><button class="x" data-del="${esc(k)}" aria-label="削除">×</button></li>`).join('')}</ul>`;
   const start = list => session(shuffle(list.map(([k]) => k)).slice(0, 30));
   bindTabs();
   $('#sDue').onclick = () => start(due);
@@ -1291,7 +1317,7 @@ function showCards() {
 }
 const front = c => c.type === 'p'
   ? `<span class="kind">${esc(c.kind || '表現')}</span><div class="big" style="font-size:26px;margin-top:8px">${esc(c.w)}</div>${c.ctx ? `<div class="ctx">${boldIn(c.ctx, c.text || '')}</div>` : ''}<div class="hint">意味と使い方を思い浮かべてから、タップで答えを確認</div>`
-  : `<div class="big">${esc(c.w)}</div><div style="margin-top:10px">${spk(c.w)}</div>${c.ipa ? `<div class="note">${esc(c.ipa)}</div>` : ''}<div class="hint">意味を思い浮かべてから、タップで答えを確認</div>`;
+  : `<div class="big">${esc(c.w)}</div><div style="margin-top:10px">${spk(c.w)}${lvBadge(c.w, c.lemma, c.pos)}</div>${c.ipa ? `<div class="note">${esc(c.ipa)}</div>` : ''}<div class="hint">意味を思い浮かべてから、タップで答えを確認</div>`;
 function session(keys) {
   setHead('単語カード', showCards);
   let i = 0, okN = 0; const ng = [];
@@ -1450,7 +1476,7 @@ function showSettings() {
   <textarea id="code" rows="3" placeholder="ここに引き継ぎコードを貼る" style="width:100%;margin-top:10px;font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px"></textarea>
   <button class="btn small ghost" id="useCode" style="margin-top:6px">貼ったコードを読み込む</button></div>
   <div class="panel"><div class="h2" style="margin-top:0">ホーム画面に置く</div><p class="note">Safariの共有ボタン →「ホーム画面に追加」で、アプリのように開けます。</p></div>
-  <p class="note" style="text-align:center">記事: The Guardian（Guardian Open Platform）</p>`;
+  <p class="note" style="text-align:center">記事: The Guardian（Guardian Open Platform）<br>単語のレベル（A1〜C2）: CEFR-J Wordlist Version 1.5（東京外国語大学 投野由紀夫研究室）、Octanove Vocabulary Profile C1/C2（Octanove Labs、CC BY-SA 4.0）。<a href="cefr-LICENSE.txt">詳しく</a></p>`;
   $('#accent').value = st.accent || 'gb';
   const fillVoices = () => {
     const vs = enVoices(), sel = $('#voice'); if (!sel) return;
@@ -1657,7 +1683,7 @@ $('#demoTag').hidden = !DEMO && !MOCK; if (MOCK) $('#demoTag').textContent = '�
 prune();
 if (hasKeys()) syncDict();
 goalSince();
-route();
+Promise.race([cefrReady, new Promise(r => setTimeout(r, 1500))]).then(route); // 単語のレベルの表を先に読む（遅いときは待たない）
 setTimeout(progressCheck, 800);
 if ('serviceWorker' in navigator && !DEMO && !MOCK && window.Notification && Notification.permission === 'granted') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
