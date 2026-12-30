@@ -584,7 +584,7 @@ const strip = h => new DOMParser().parseFromString(h || '', 'text/html').body.te
 
 async function fetchToday(force) {
   const d = today(), days = store.get('days', {});
-  if (!force && days[d]?.length) return days[d];
+  if (!force && days[d]?.length && (DEMO || store.get('prep')?.d === d)) return days[d];
   if (DEMO) { seedDemo(); return store.get('days', {})[d]; }
   await favRemoteReady;
   if (!force && store.get('prep')?.d === d) { const ids = await composeToday(d); if (ids?.length) return ids; }
