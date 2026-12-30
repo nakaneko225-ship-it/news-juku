@@ -78,6 +78,11 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .pitem b{display:block;font-size:15px;line-height:1.45;margin-top:2px}
 .pitem .pen{display:block;font-size:13px;color:var(--sub);margin-top:2px;line-height:1.4}
 .pitem .sec{font-size:11px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.04em}
+.favs{display:flex;flex-wrap:wrap;gap:8px}
+.fchip{display:inline-flex;align-items:center}
+.fchip input{position:absolute;opacity:0;pointer-events:none}
+.fchip span{border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;color:var(--sub);background:var(--card)}
+.fchip input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .old a{display:block;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:15px}
 /* article */
 .meta{font-size:13px;color:var(--sub)}
@@ -507,6 +512,50 @@ const G = 'https://content.guardianapis.com';
 const GF = 'headline,trailText,byline,wordcount,body,thumbnail';
 const NEWS_SEC = new Set(['world', 'us-news', 'uk-news', 'australia-news', 'business', 'technology', 'science', 'environment', 'politics', 'global-development', 'money', 'education', 'society', 'media']);
 const SKIP_SEC = new Set(['commentisfree', 'crosswords', 'info', 'membership', 'theguardian', 'help', 'about', 'games']);
+/* ========== 好きな分野を1本（主要ニュース4本＋選んだ分野1本。何分野か選んだら日替わりで回す） ========== */
+const FAV_SECS = [['film', '映画'], ['games', 'ゲーム'], ['music', '音楽'], ['books', '本'], ['tv-and-radio', 'テレビ・ラジオ'], ['culture', 'カルチャー'], ['technology', 'テクノロジー'], ['science', '科学'], ['environment', '環境'], ['sport', 'スポーツ'], ['football', 'サッカー'], ['food', '食'], ['travel', '旅行'], ['fashion', 'ファッション'], ['artanddesign', 'アート'], ['stage', '舞台'], ['lifeandstyle', 'ライフスタイル']];
+const favLabel = id => (FAV_SECS.find(x => x[0] === id) || [, id])[1];
+const favList = () => { const own = store.get('fav'); const l = Array.isArray(own) ? own : store.get('favRemote', []); return FAV_SECS.map(x => x[0]).filter(id => l.includes(id)); };
+const dayNum = d => Math.floor(Date.parse(d + 'T00:00:00Z') / DAY);
+const favFor = (d, l = favList()) => l.length ? l[dayNum(d) % l.length] : null; // 毎朝の準備（scripts/eigo.mjs）と同じ回し方
+// 毎朝の準備で和訳まで作る分野（docs/eigo/fav.json）。アプリで分野を選んでいなければ、これをそのまま使う
+const favRemoteReady = DEMO ? Promise.resolve() : fetch('fav.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.sections)) store.set('favRemote', j.sections); }).catch(() => {});
+async function fetchFav(want, exclude) {
+  const l = favList(); if (!l.length) return null;
+  const order = [want, ...l.filter(x => x !== want)];
+  for (const sec of order) {
+    let r; try { r = await gget('/search', { section: sec, 'order-by': 'newest', 'page-size': '15', 'show-fields': GF, lang: 'en' }); } catch (e) { if (/キー|上限/.test(e.message)) throw e; continue; }
+    for (const c of r.results || []) {
+      if (exclude.includes(c.id) || (c.type && c.type !== 'article')) continue;
+      const f = c.fields || {}, wc = +f.wordcount || 0;
+      if (wc < 250 || wc > 2200) continue;
+      const paras = parseBody(f.body); if (paras.length < 3) continue;
+      const old = getArt(c.id) || {};
+      saveArt({ ...old, id: c.id, title: f.headline || c.webTitle, sec: c.sectionId, secName: c.sectionName, url: c.webUrl, by: f.byline || '', date: c.webPublicationDate, wc: wc || paras.join(' ').split(/\s+/).length, trail: (f.trailText || '').replace(/<[^>]+>/g, ''), thumb: f.thumbnail || old.thumb, paras, fetchedAt: Date.now(), day: old.day || today(), fav: sec });
+      return c.id;
+    }
+  }
+  return null;
+}
+// 今日の並び：主要ニュース（main）から4本＋好きな分野1本。分野を選んでいなければ主要5本
+async function composeToday(d) {
+  const days = store.get('days', {});
+  let p = store.get('prep');
+  if ((!p || p.d !== d) && days[d]?.length) { p = { d, main: days[d].filter(id => !getArt(id)?.fav), fav: {} }; store.set('prep', p); } // 前の版で取り込んだ日
+  if (!p || p.d !== d) return null;
+  const l = favList();
+  let ids;
+  if (!l.length) ids = p.main.slice(0, 5);
+  else {
+    const want = favFor(d, l);
+    let fid = p.fav[want] || l.map(x => p.fav[x]).find(Boolean);
+    if (!fid) { try { fid = await fetchFav(want, [...p.main, ...Object.values(p.fav)]); } catch {} if (fid) { p.fav[getArt(fid).fav] = fid; store.set('prep', p); } }
+    ids = fid ? [...p.main.slice(0, 4), fid] : p.main.slice(0, 5);
+  }
+  for (const id of days[d] || []) if (!ids.includes(id) && getArt(id)?.readAt) ids.push(id); // 読んだ記事は並びから外さない
+  days[d] = ids; store.set('days', days);
+  return ids;
+}
 async function gget(path, params) {
   const key = settings().gKey;
   if (!key) throw new UserErr('Guardianのキーがまだ入っていません（設定タブ）');
@@ -537,6 +586,8 @@ async function fetchToday(force) {
   const d = today(), days = store.get('days', {});
   if (!force && days[d]?.length) return days[d];
   if (DEMO) { seedDemo(); return store.get('days', {})[d]; }
+  await favRemoteReady;
+  if (!force && store.get('prep')?.d === d) { const ids = await composeToday(d); if (ids?.length) return ids; }
   if (!force && !MOCK) { const ids = await loadPrepared(d); if (ids) return ids; }
   const cands = [];
   try {
@@ -566,7 +617,9 @@ async function fetchToday(force) {
   pick(false); if (picked.length < 5) pick(true);
   if (!picked.length) throw new UserErr('記事が見つかりませんでした。少し時間をおいて試してください');
   days[d] = picked; store.set('days', days);
-  return picked;
+  const old = store.get('prep');
+  store.set('prep', { d, main: picked.filter(id => !getArt(id)?.fav), fav: old?.d === d ? Object.fromEntries(Object.entries(old.fav).filter(([, id]) => !picked.includes(id) || getArt(id)?.readAt)) : {} });
+  return (await composeToday(d)) || picked;
 }
 /* 毎朝の自動準備（GitHub）で作った記事・和訳を読む。Guardianのキーで暗号化してあるので、キーがないと読めない */
 async function loadPrepared(d) {
@@ -582,8 +635,8 @@ async function loadPrepared(d) {
     if (!st.arts?.length) return null;
     await syncDict();
     for (const x of st.arts) { const old = getArt(x.id) || {}; saveArt({ ...old, ...x, fetchedAt: st.gen || Date.now(), day: old.day || d }); }
-    const days = store.get('days', {}); days[d] = st.arts.map(x => x.id); store.set('days', days);
-    return days[d];
+    store.set('prep', { d, main: st.arts.filter(x => !x.fav).map(x => x.id), fav: Object.fromEntries(st.arts.filter(x => x.fav).map(x => [x.fav, x.id])) });
+    return await composeToday(d);
   } catch { return null; }
 }
 async function ensureBody(a) {
@@ -875,7 +928,7 @@ function artCard(a, i) {
   const min = Math.max(1, Math.round(a.wc / 150));
   const img = okImg(a.thumb), hero = i === 0;
   return `<a class="acard${hero ? ' hero' : ''}${hero && img ? ' pic' : ''}" href="#/a/${encodeURIComponent(a.id)}">${hero && img ? `<img class="hbg" src="${esc(img)}" alt="" loading="lazy"><div class="hov"></div>` : ''}<div class="ac-in"><div class="ac-t"><div class="sec">${esc(a.secName || a.sec)}</div><h3>${esc(a.title)}</h3>${a.titleJa ? `<div class="tja">${esc(a.titleJa)}</div>` : ''}<p>${esc(a.trail)}</p></div>${!hero && img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : ''}</div>
-  <div class="badges"><span class="mt">${IC.clock}約${min}分</span><span class="mt">${IC.doc}${a.wc}語</span>${a.tr && a.study ? '<span class="badge">和訳・テスト準備OK</span>' : ''}${a.readAt ? '<span class="badge ok">読んだ ✓</span>' : ''}${a.quiz ? `<span class="badge ok">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}${bmBtn(a.id)}</div></a>`;
+  <div class="badges">${a.fav ? `<span class="badge">★ ${esc(favLabel(a.fav))}</span>` : ''}<span class="mt">${IC.clock}約${min}分</span><span class="mt">${IC.doc}${a.wc}語</span>${a.tr && a.study ? '<span class="badge">和訳・テスト準備OK</span>' : ''}${a.readAt ? '<span class="badge ok">読んだ ✓</span>' : ''}${a.quiz ? `<span class="badge ok">テスト ${a.quiz.score}/${a.quiz.total}</span>` : ''}${bmBtn(a.id)}</div></a>`;
 }
 /* ========== 写真（Guardianの記事のメイン写真） ========== */
 const okImg = u => typeof u === 'string' && (/^https:\/\/[^\s"'<>]+$/i.test(u) || (MOCK && u.startsWith('data:image/'))) ? u : '';
@@ -1449,6 +1502,10 @@ function showSettings() {
   <li>できたキーをコピーして、下に貼る。カードの登録はしないでください（しなければ料金はかかりません）。</li></ol>
   <input id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Geminiのキー" value="${esc(st.aiKey)}">
   <div class="row" style="margin-top:8px"><button class="btn small ghost" id="tA">つながるか確認</button><span class="note" id="rA"></span></div></div>
+  <div class="panel"><div class="h2" style="margin-top:0">好きな分野を1本</div>
+  <p class="note" style="margin-top:0">選ぶと、毎日のニュースが主要4本＋好きな分野1本になります。いくつか選んだら日替わりで回ります。何も選ばなければ主要5本です。</p>
+  <div class="favs">${FAV_SECS.map(([id, l]) => `<label class="fchip"><input type="checkbox" value="${id}"${favList().includes(id) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>
+  <p class="note" id="favNote"></p></div>
   <div class="panel"><div class="h2" style="margin-top:0">1日の目標</div>
   <p class="note" style="margin-top:0">両方そろった日が連続記録になります。低めにしておくのが続けるコツです。</p>
   <div class="row"><label class="note">記事 <select id="gRead">${[0, 1, 2, 3].map(n => `<option value="${n}"${goal().read === n ? ' selected' : ''}>${n}本</option>`).join('')}</select></label>
@@ -1491,6 +1548,14 @@ function showSettings() {
   if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
   $('#accent').onchange = () => { fillVoices(); saveSettings({ ...settings(), accent: $('#accent').value }); };
   $('#voice').onchange = () => { saveSettings({ ...settings(), voice: $('#voice').value }); toast('声を変えました'); };
+  const favNote = () => { const rem = store.get('favRemote', []), l = favList(); $('#favNote').textContent = (l.length ? `今日は「${favLabel(favFor(today(), l))}」。` : '') + (rem.length ? `毎朝の準備で和訳まで作っておくのは ${rem.map(favLabel).join('・')} です。ほかの分野の日は、その1本だけiPhoneで訳を作るので少し待ちます。` : ''); };
+  favNote();
+  view.querySelector('.favs').onchange = async () => {
+    store.set('fav', [...view.querySelectorAll('.favs input:checked')].map(x => x.value)); favNote();
+    if (DEMO) return toast('デモでは記事は変わりません');
+    toast('今日の記事を入れ替えています…');
+    try { await composeToday(today()); toast('好きな分野を変えました'); } catch { toast('記事を入れ替えられませんでした'); }
+  };
   const saveGoal = () => { let r = +$('#gRead').value, c = +$('#gCards').value; if (!r && !c) { r = 1; $('#gRead').value = '1'; toast('どちらかは1以上にしてください'); } store.set('goal', { read: r, cards: c }); toast('目標を変えました'); progressCheck(); };
   $('#gRead').onchange = saveGoal; $('#gCards').onchange = saveGoal;
   pushSetup();
@@ -1660,7 +1725,7 @@ if (MOCK) {
   window.fetch = async (u, opt = {}) => {
     u = String(u); await new Promise(r => setTimeout(r, 300));
     if (u.startsWith(G + '/international')) return J({ response: { status: 'ok', editorsPicks: picks } });
-    if (u.startsWith(G + '/search')) { const ids = new URL(u).searchParams.get('ids'); return J({ response: { status: 'ok', results: ids ? ids.split(',').map((id, i) => ({ id, fields: { thumbnail: i % 2 ? '' : TH } })) : [] } }); }
+    if (u.startsWith(G + '/search')) { const sp = new URL(u).searchParams, ids = sp.get('ids'), sec = sp.get('section'); return J({ response: { status: 'ok', results: ids ? ids.split(',').map((id, i) => ({ id, fields: { thumbnail: i % 2 ? '' : TH } })) : sec && !sec.includes('|') ? [mk(sec + '/fav-a', sec, 'article', 820), mk(sec + '/fav-b', sec, 'article', 600)] : [] } }); }
     if (u.startsWith(G + '/')) { const id = decodeURIComponent(new URL(u).pathname.slice(1)); return J({ response: { content: picks.find(x => x.id === id) || picks[2] } }); }
     if (u.startsWith(GM + '/models?')) return J({ models: [{ name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] }, { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] });
     if (u.includes(':generateContent')) {

@@ -87,6 +87,27 @@ async function pickArticles() {
   return picked;
 }
 
+/* ---------- 好きな分野を1本（docs/eigo/fav.json の分野を日替わりで。アプリと同じ回し方） ---------- */
+async function favSections() {
+  try { const j = JSON.parse(await fs.readFile(new URL('../docs/eigo/fav.json', import.meta.url), 'utf8')); return Array.isArray(j.sections) ? j.sections : []; } catch { return []; }
+}
+const dayNum = d => Math.floor(Date.parse(d + 'T00:00:00Z') / 864e5);
+async function pickFav(d, exclude) {
+  const l = await favSections(); if (!l.length) return null;
+  const want = l[dayNum(d) % l.length];
+  for (const sec of [want, ...l.filter(x => x !== want)]) {
+    let r; try { r = await gget('/search', { section: sec, 'order-by': 'newest', 'page-size': '15', 'show-fields': GF, lang: 'en' }); } catch (e) { log('分野の記事を取れない', sec, e.message); continue; }
+    for (const c of r.results || []) {
+      if (exclude.includes(c.id) || (c.type && c.type !== 'article')) continue;
+      const f = c.fields || {}, wc = +f.wordcount || 0;
+      if (wc < 250 || wc > 2200) continue;
+      const paras = parseBody(f.body); if (paras.length < 3) continue;
+      return { id: c.id, title: f.headline || c.webTitle, sec: c.sectionId, secName: c.sectionName, url: c.webUrl, by: f.byline || '', date: c.webPublicationDate, wc: wc || paras.join(' ').split(/\s+/).length, trail: text(f.trailText), thumb: f.thumbnail || '', paras, fav: sec };
+    }
+  }
+  return null;
+}
+
 /* ---------- Gemini（アプリと同じ問い方。ここではFlashを優先） ---------- */
 const GM = 'https://generativelanguage.googleapis.com/v1beta';
 let modelList = null;
@@ -223,6 +244,9 @@ async function main() {
     state = { date: d, gen: Date.now(), arts };
     log('記事を選んだ:', arts.map(a => a.id).join(', '));
   } else { log('今日の分は公開済み。足りない部分だけ作る'); for (const a of state.arts) for (const [k, v] of Object.entries(a.gloss || {})) if (v && !dict[k]) dict[k] = v; }
+  if (!state.arts.some(a => a.fav)) {
+    try { const f = await pickFav(d, state.arts.map(a => a.id)); if (f) { state.arts.push(f); log('好きな分野の記事:', f.fav, f.id); } } catch (e) { log('好きな分野の記事に失敗', e.message); }
+  }
 
   const save = async () => {
     await fs.mkdir(path.dirname(OUT), { recursive: true }); await fs.writeFile(OUT, JSON.stringify(await encrypt(state, GKEY)));
