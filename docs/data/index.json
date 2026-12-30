@@ -1,6 +1,42 @@
 {
- "updated": 1798608955818,
+ "updated": 1798609187814,
  "items": [
+  {
+   "id": "30d77e01168e",
+   "genre": "エンタメ",
+   "title": "カエラ 夫の瑛太を支えていきたい",
+   "origTitle": "カエラ 夫の瑛太を支えていきたい",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6608166?source=rss",
+   "date": "2026-12-30T05:35:37.000Z",
+   "collectedAt": 1798609187814,
+   "gist": "歌手の木村カエラが夫で俳優の永山瑛太の退院をインスタグラムで報告しました。",
+   "level": "ふつう"
+  },
+  {
+   "id": "9eca50ace5fd",
+   "genre": "国際",
+   "title": "中国海警船 一部を南シナ海に融通",
+   "origTitle": "中国海警船 一部を南シナ海に融通",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6608130?source=rss",
+   "date": "2026-12-30T00:08:57.000Z",
+   "collectedAt": 1798609187814,
+   "gist": "中国海警局が東シナ海担当の船を管轄外の南シナ海へ派遣していることが判明した。",
+   "level": "ふつう"
+  },
+  {
+   "id": "c20af613d072",
+   "genre": "国際",
+   "title": "正恩氏 トランプ氏に今も良い感情",
+   "origTitle": "正恩氏 トランプ氏に今も良い感情",
+   "source": "Yahoo!ニュース",
+   "url": "https://news.yahoo.co.jp/pickup/6608127?source=rss",
+   "date": "2026-12-30T00:02:24.000Z",
+   "collectedAt": 1798609187814,
+   "gist": "北朝鮮の金正恩総書記が施政方針演説を行い、アメリカのトランプ大統領に良い感情があると述べた。",
+   "level": "ふつう"
+  },
   {
    "id": "c85ecae37679",
    "genre": "スポーツ",
