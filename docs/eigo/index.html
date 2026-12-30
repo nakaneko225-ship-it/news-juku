@@ -79,8 +79,8 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .pitem .pen{display:block;font-size:13px;color:var(--sub);margin-top:2px;line-height:1.4}
 .pitem .sec{font-size:11px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.04em}
 .favs{display:flex;flex-wrap:wrap;gap:8px}
-.fchip{display:inline-flex;align-items:center}
-.fchip input{position:absolute;opacity:0;pointer-events:none}
+.fchip{display:inline-flex;align-items:center;position:relative;overflow:hidden}
+.fchip input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;margin:0}
 .fchip span{border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;color:var(--sub);background:var(--card)}
 .fchip input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .old a{display:block;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:15px}
