@@ -1769,6 +1769,7 @@ const demoData = {
 function seedDemo() {
   const d = today(), days = store.get('days', {});
   days[d] = Object.keys(demoData);
+  for (const [id, x] of Object.entries(demoData)) { const o = getArt(id); if (o && o.study && !o.study.names && x.study.names) { o.study = x.study; saveArt(o); } }
   for (const [id, x] of Object.entries(demoData)) if (!getArt(id)) saveArt({ id, ...x.a, wc: x.a.paras.join(' ').split(/\s+/).length, date: new Date().toISOString(), fetchedAt: Date.now(), day: d });
   store.set('days', days);
   const cards = store.get('cards', {});
