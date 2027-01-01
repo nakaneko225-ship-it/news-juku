@@ -100,6 +100,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px;padding:8px 0}
 .rd{display:inline-flex;gap:6px;align-items:center}
 .rd select{width:auto;padding:5px 8px;font-size:13px;border-radius:9px}
 .nx{font-size:11px;color:var(--sub);white-space:nowrap}
+.w.nm{text-decoration:underline dotted;text-decoration-color:#b5548a;text-decoration-thickness:2px;text-underline-offset:4px}
 .w.g{text-decoration:underline;text-decoration-color:var(--acc2);text-decoration-thickness:2px;text-underline-offset:4px}
 .gpl{list-style:none;padding:0;margin:0}.gpl li{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.gpl li b{font-family:Georgia,serif}
 .cefr{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;line-height:1.5;letter-spacing:.02em;border:1px solid currentColor}
@@ -622,17 +623,38 @@ async function fetchToday(force) {
   return (await composeToday(d)) || picked;
 }
 /* 毎朝の自動準備（GitHub）で作った記事・和訳を読む。Guardianのキーで暗号化してあるので、キーがないと読めない */
+async function fetchPrepared(d) {
+  const r = await fetch('data/today.json?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) return null;
+  const box = await r.json();
+  if (box.date !== d) return null;
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(settings().gKey.trim()), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(box.salt), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const st = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct))));
+  return st.arts?.length ? st : null;
+}
+// 一度取り込んだ日でも、あとから毎朝の準備が作った部分（和訳・固有名詞など）を30分ごとに取り込み直す
+async function refreshPrepared(d) {
+  if (DEMO || MOCK || Date.now() - store.get('prepPull', 0) < 30 * 60e3) return 0;
+  store.set('prepPull', Date.now());
+  let n = 0;
+  try {
+    const st = await fetchPrepared(d); if (!st) return 0;
+    for (const x of st.arts) {
+      const a = getArt(x.id); if (!a) continue;
+      let ch = false;
+      for (const f of ['titleJa', 'tr', 'gloss']) if (!a[f] && x[f]) { a[f] = x[f]; ch = true; }
+      if (x.study && (!a.study || (!a.study.names && x.study.names))) { a.study = x.study; ch = true; }
+      if (ch) { saveArt(a); n++; }
+    }
+  } catch {}
+  return n;
+}
 async function loadPrepared(d) {
   try {
-    const r = await fetch('data/today.json?t=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) return null;
-    const box = await r.json();
-    if (box.date !== d) return null;
-    const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(settings().gKey.trim()), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(box.salt), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    const st = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct))));
-    if (!st.arts?.length) return null;
+    const st = await fetchPrepared(d); if (!st) return null;
+    store.set('prepPull', Date.now());
     await syncDict();
     for (const x of st.arts) { const old = getArt(x.id) || {}; saveArt({ ...old, ...x, fetchedAt: st.gen || Date.now(), day: old.day || d }); }
     store.set('prep', { d, main: st.arts.filter(x => !x.fav).map(x => x.id), fav: Object.fromEntries(st.arts.filter(x => x.fav).map(x => [x.fav, x.id])) });
@@ -737,17 +759,20 @@ ${numbered(a)}
 Return JSON only, in this shape:
 {"vocab":[{"w":"word or phrase exactly as written in the article","lemma":"dictionary form","pos":"品詞を日本語で（名詞・動詞・形容詞・副詞・句動詞・熟語など）","ipa":"/IPA/","ja":"この記事での意味（日本語、短く）","other":"ほかの主な意味（日本語、なければ空文字）","ex":"a short new example sentence","exja":"その日本語訳","der":[{"w":"word","pos":"品詞","ja":"意味"}]}],
 "quiz":[{"kind":"content","q":"question","choices":["","","",""],"a":0,"why":"日本語の解説"},{"kind":"vocab","w":"word from vocab","q":"“word” の記事での意味は？","choices":["","","",""],"a":0,"why":"日本語の解説"}],
-"points":[{"text":"the exact words from the article","kind":"文法|構文|慣用表現|熟語","title":"short pattern name, e.g. not only A but also B / be set to do","ja":"日本語での説明（意味と使い方を2〜3文で）","ex":"a short new example sentence using the pattern","exja":"その日本語訳"}]}
+"points":[{"text":"the exact words from the article","kind":"文法|構文|慣用表現|熟語","title":"short pattern name, e.g. not only A but also B / be set to do","ja":"日本語での説明（意味と使い方を2〜3文で）","ex":"a short new example sentence using the pattern","exja":"その日本語訳"}],
+"names":[{"text":"the full name exactly as written in the article","also":["other forms of the same name used in the article, e.g. surname only"],"kind":"人名|地名|組織|企業|作品|出来事|その他","ja":"日本語での表記（カタカナや定訳）","note":"どんな人・場所・団体か、この記事での役割を日本語1〜2文で"}]}
 Rules:
 - vocab: 10 to 14 items worth learning that this student would likely find difficult. Skip names and very basic words. "w" must appear verbatim in the article. "der": 2 to 4 members of the same word family (e.g. decide → decision, decisive, decisively); empty array if none.
 - quiz: exactly 6 questions. The first 3 are "content": test understanding of the article's main points, question and choices in simple English, "why" explains in Japanese and names the paragraph number. The last 3 are "vocab": the meaning of a vocab word as used in the article, choices in Japanese.
 - "a" is the index (0-3) of the correct choice. All 4 choices must be plausible.
-- points: 4 to 8 grammar patterns, sentence structures, idioms or set phrases in the article that this student would find hard to understand. "text" must appear verbatim in the article (2 to 12 words). Do not repeat items already in vocab.`);
+- points: 4 to 8 grammar patterns, sentence structures, idioms or set phrases in the article that this student would find hard to understand. "text" must appear verbatim in the article (2 to 12 words). Do not repeat items already in vocab.
+- names: EVERY proper noun in the article: people, places, countries, organisations, companies, parties, works (films, games, albums, books), events and products. Keep multi-word names whole (e.g. "Bank of England", "New York City"). "text" and every item of "also" must appear verbatim in the article. List each name once. Skip "The Guardian".`);
   const points = (j.points || []).filter(x => x && x.text && x.title && x.ja);
+  const names = (j.names || []).filter(x => x && x.text && x.ja).map(x => ({ text: String(x.text), also: Array.isArray(x.also) ? x.also.filter(y => typeof y === 'string' && y.trim()) : [], kind: x.kind || '', ja: String(x.ja), note: x.note || '' }));
   const vocab = (j.vocab || []).filter(v => v && v.w).map(v => ({ ...v, der: Array.isArray(v.der) ? v.der.filter(d => d && d.w) : [] }));
   const quiz = (j.quiz || []).filter(q => q && q.q && Array.isArray(q.choices) && q.choices.length >= 2 && q.a >= 0 && q.a < q.choices.length);
   if (!quiz.length) throw new UserErr('小テストを作れませんでした。もう一度試してください');
-  return { vocab, quiz, points };
+  return { vocab, quiz, points, names };
 }
 async function aiWord(w, sentence) {
   if (DEMO) return { w, ja: '（デモでは色のついた単語だけ意味が出ます。キーを入れると、どの単語でも調べられます）', der: [] };
@@ -907,6 +932,7 @@ async function showHome(id, force) {
   $('#swap').onclick = () => { if (confirm('まだ読んでいない記事を新しい記事に入れ替えますか？')) showHome(routeId, true); };
   try {
     const ids = await fetchToday(force);
+    refreshPrepared(today()).then(n => { if (n && live(id)) bgNotify(); });
     if (!live(id)) return;
     homeIds = ids;
     $('#list').innerHTML = ids.map(i => getArt(i)).filter(Boolean).map(artCard).join('');
@@ -1013,6 +1039,18 @@ function pointRanges(text, points) {
   (points || []).forEach((p, k) => { const t = String(p.text).toLowerCase().trim(); if (!t) return; const i = low.indexOf(t); if (i >= 0) out.push({ s: i, e: i + t.length, k }); });
   return out;
 }
+/* 固有名詞：本文に出てくる場所をすべて探す（複数語の名前はひとまとまり。長い名前を優先し、重ならないように） */
+function nameRanges(text, names) {
+  const all = [];
+  (names || []).forEach((n, k) => { for (const f of [n.text, ...(n.also || [])]) { const t = String(f || '').trim(); if (t.length >= 2) all.push({ t, k }); } });
+  all.sort((x, y) => y.t.length - x.t.length);
+  const out = [];
+  for (const { t, k } of all) {
+    const re = new RegExp('(^|[^A-Za-z0-9])(' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![A-Za-z0-9])', 'g'); let m;
+    while ((m = re.exec(text))) { const s0 = m.index + m[1].length, e0 = s0 + m[2].length; if (!out.some(r => s0 < r.e && e0 > r.s)) out.push({ s: s0, e: e0, k }); }
+  }
+  return out.sort((x, y) => x.s - y.s);
+}
 /* 単語カードに入れた語（覚えている・覚え中の語）が記事に出てきたら色を変える */
 let knownCache = null;
 function knownWords() {
@@ -1028,13 +1066,18 @@ function isKnown(lw, kw) {
   const b = lw.replace(/['’]s$/, '');
   return [b, b.replace(/s$/, ''), b.replace(/es$/, ''), b.replace(/ies$/, 'y'), b.replace(/ied$/, 'y'), b.replace(/ed$/, ''), b.replace(/d$/, ''), b.replace(/ing$/, ''), b.replace(/ing$/, 'e'), b.replace(/ly$/, '')].some(x => x.length > 2 && kw.single.has(x));
 }
-function renderPara(text, vocab, points) {
-  const rs = vocabRanges(text, vocab), ps = pointRanges(text, points), kw = knownWords();
+function renderPara(text, vocab, points, names) {
+  const rs = vocabRanges(text, vocab), ps = pointRanges(text, points), kw = knownWords(), ns = nameRanges(text, names);
   const ks = vocabRanges(text, kw.phrases.map(w => ({ w })));
   let html = '', last = 0, m;
   WRE.lastIndex = 0;
   while ((m = WRE.exec(text))) {
-    html += esc(text.slice(last, m.index));
+    const n = ns.find(r => m.index >= r.s && m.index < r.e);
+    html += esc(text.slice(last, n ? Math.max(last, n.s) : m.index));
+    if (n) { // 固有名詞はまとめて1つにする
+      html += `<span class="w nm" data-i="${n.s}" data-n="${n.k}">${esc(text.slice(Math.max(last, n.s), n.e))}</span>`;
+      last = n.e; WRE.lastIndex = n.e; continue;
+    }
     const v = rs.find(r => m.index >= r.s && m.index < r.e), g = ps.find(r => m.index >= r.s && m.index < r.e);
     const kn = isKnown(m[0].toLowerCase(), kw) || ks.some(r => m.index >= r.s && m.index < r.e);
     html += `<span class="w${kn ? ' k' : v ? ' v' : ''}${g ? ' g' : ''}" data-i="${m.index}"${v ? ` data-v="${v.k}"` : ''}${g ? ` data-g="${g.k}"` : ''}>${esc(m[0])}</span>`;
@@ -1059,8 +1102,8 @@ async function showArticle(aid, id) {
   view.innerHTML = `<div class="meta"><span class="secp">${esc(a.secName || a.sec)}</span>　${isNaN(d) ? '' : d.toLocaleDateString('ja-JP')}</div>
   <h2 class="headline">${esc(a.title)}</h2><div class="by">${[a.by, 'The Guardian', a.wc ? '約' + Math.max(1, Math.round(a.wc / 150)) + '分' : '', a.wc ? a.wc + '語' : ''].filter(Boolean).map(esc).join('<span>・</span>')}</div>
   <div class="tools"><button class="btn small ghost" id="allTr">和訳をすべて表示</button><button class="btn small ghost bmb${isBm(a.id) ? ' on' : ''}" data-bm="${esc(a.id)}">${IC.bm}<span>ブックマーク</span></button><span class="rd"><button class="btn small ghost" id="rdBtn">▶ 読み上げ</button><select id="rdRate" aria-label="読み上げの速さ"><option value="0.7">ゆっくり</option><option value="0.85">やや遅く</option><option value="1">ふつう</option><option value="1.15">速く</option></select></span><span class="prep" id="prep"></span></div>
-  <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。青い単語は特に覚えたい単語、緑の単語は単語カードに入れた語、下線は文法・熟語の解説つきです。</p>
-  <div id="paras">${a.paras.map((p, i) => `<div class="para" data-p="${i}"><p>${renderPara(p, a.study?.vocab, a.study?.points)}</p><button class="trb" data-p="${i}">訳</button><div class="tr" hidden></div></div>`).join('')}</div>
+  <p class="note" style="margin-top:0">わからない単語をタップすると意味が出ます。青い単語は特に覚えたい単語、緑の単語は単語カードに入れた語、下線は文法・熟語の解説つき、点線は人名・地名などの固有名詞（まとめてタップできます）です。</p>
+  <div id="paras">${a.paras.map((p, i) => `<div class="para" data-p="${i}"><p>${renderPara(p, a.study?.vocab, a.study?.points, a.study?.names)}</p><button class="trb" data-p="${i}">訳</button><div class="tr" hidden></div></div>`).join('')}</div>
   <div id="gp"></div>
   <div id="end" style="margin-top:10px"><button class="btn wide" id="toQuiz">小テストを受ける</button></div>
   <div class="src">記事: The Guardian（Guardian Open Platform）<br><a href="${esc(a.url)}" target="_blank" rel="noopener">The Guardianで元の記事を開く</a><br>記事の本文は端末に24時間だけ保存されます。見出しは残るので「過去の記事」からいつでも開き直せます（本文と和訳はそのとき取り直します）。</div>`;
@@ -1075,7 +1118,7 @@ async function showArticle(aid, id) {
     prep(a, what).then(res => {
       a[what] = res;
       if (!live(id)) return;
-      if (what === 'tr') { fillTr(); } else { view.querySelectorAll('.para').forEach(el => { el.querySelector('p').innerHTML = renderPara(a.paras[+el.dataset.p], a.study.vocab, a.study.points); }); fillPoints(); }
+      if (what === 'tr') { fillTr(); } else { view.querySelectorAll('.para').forEach(el => { el.querySelector('p').innerHTML = renderPara(a.paras[+el.dataset.p], a.study.vocab, a.study.points, a.study.names); }); fillPoints(); }
       status();
     }).catch(e => {
       if (!live(id)) return;
@@ -1108,6 +1151,7 @@ async function showArticle(aid, id) {
       }
       if (best && bd < 24) w = best;
     }
+    if (w && w.dataset.n != null && a.study?.names?.[+w.dataset.n]) return openName(a, +w.dataset.n, w);
     if (w && w.dataset.g != null && a.study?.points?.[+w.dataset.g]) return openPoint(a, +w.dataset.g, w);
     if (w) openWord(a, w);
   };
@@ -1202,6 +1246,24 @@ function pointBody(p, ctx) {
   <div class="mean" style="font-size:16px;font-weight:600;margin-top:8px">${esc(p.ja)}</div>
   ${ctx?.sentence ? `<div class="blk"><h4>記事の文 ${spk(ctx.sentence, 1)}</h4><div class="en">${boldIn(ctx.sentence, p.text || '')}</div></div>` : ''}
   ${p.ex ? `<div class="blk"><h4>例文 ${spk(p.ex, 1)}</h4><div class="en">${esc(p.ex)}</div><div class="note">${esc(p.exja)}</div></div>` : ''}`;
+}
+function openName(a, k, el) {
+  const n = a.study.names[k]; if (!n) return;
+  bump('wt');
+  document.querySelectorAll('.w.sel').forEach(x => x.classList.remove('sel'));
+  if (el) el.classList.add('sel');
+  const p = el ? +el.closest('.para').dataset.p : 0, sentence = el ? sentenceAt(a.paras[p], +el.dataset.i) : '';
+  const e = { w: n.text, lemma: n.text, pos: n.kind || '固有名詞', ja: n.ja, other: n.note || '', der: [] };
+  const has = () => !!store.get('cards', {})[cardKey(e)];
+  const draw = () => openSheet(`<div class="wd"><span class="kind">${esc(n.kind || '固有名詞')}</span></div>
+  <div class="wd" style="margin-top:6px"><b style="font-size:24px">${esc(n.text)}</b>${spk(n.text)}</div>
+  <div class="mean">${esc(n.ja)}</div>
+  ${n.note ? `<div class="blk"><h4>どんな${/人/.test(n.kind) ? '人' : /地/.test(n.kind) ? '場所' : 'もの'}？</h4>${esc(n.note)}</div>` : ''}
+  ${n.also?.length ? `<div class="blk"><h4>記事での別の呼び方</h4>${n.also.map(esc).join('、')}</div>` : ''}
+  ${sentence ? `<div class="blk"><h4>記事の文 ${spk(sentence, 1)}</h4><div class="en">${boldIn(sentence, el.textContent)}</div></div>` : ''}
+  <button class="btn wide" id="addN" style="margin-top:12px"${has() ? ' disabled' : ''}>${has() ? '単語カードに入っています' : '＋ 単語カードに入れる'}</button>`);
+  draw();
+  $('#addN').onclick = () => { if (addCard(e, { sentence, word: el?.textContent, src: a.title })) { toast('単語カードに入れました'); draw(); } };
 }
 const pointKey = p => 'p:' + String(p.title || p.text).toLowerCase().trim();
 function openPoint(a, k, el) {
@@ -1664,6 +1726,7 @@ const demoData = {
         { kind: 'vocab', w: 'deter', q: '“deter” の記事での意味は？', choices: ['思いとどまらせる、遠ざける', '引きつける', '数える', '案内する'], a: 0, why: 'reduced parking could deter customers は「駐車場が減ると客を遠ざけかねない」という意味です。' },
         { kind: 'vocab', w: 'footfall', q: '“footfall” の記事での意味は？', choices: ['人通り、来客数', '交通事故', '道路の幅', '売上の税金'], a: 0, why: 'boosted footfall は「人通りを増やした」。店や地域に来る人の数を表す語です。' },
         { kind: 'vocab', w: 'scheme', q: '“scheme” の記事での意味は？', choices: ['計画、事業', '地図', '会議', '反対運動'], a: 0, why: 'イギリス英語の scheme は公的な「計画・事業」の意味でよく使われます。' }],
+      names: [{ text: 'Riverton', also: [], kind: '地名', ja: 'リバートン', note: 'このサンプル記事のために作った架空の町。市議会が車線を自転車道に変える計画を決めた。' }],
       points: [
         { text: 'is expected to be completed', kind: '文法', title: 'be expected to do', ja: '「〜する見込みだ、〜すると予想されている」。ニュースで予定や見通しを伝えるときによく使う。ここでは受け身の be completed と組み合わさっている。', ex: 'The new station is expected to open next year.', exja: '新駅は来年開業する見込みだ。' },
         { text: 'rather than reduced it', kind: '構文', title: 'A rather than B', ja: '「BではなくA」。比べて片方を選ぶ言い方。ここでは「人通りを減らしたのではなく、むしろ増やした」。', ex: 'She chose to walk rather than take a taxi.', exja: '彼女はタクシーに乗らずに歩くことにした。' }] }
@@ -1716,7 +1779,7 @@ function seedDemo() {
 /* ========== 動作確認用の偽の応答（?mock=1 のときだけ） ========== */
 if (MOCK) {
   const realFetch = window.fetch.bind(window);
-  const S = ['The government announced a new plan on Monday to tackle rising energy prices, saying households would receive direct support this winter.', 'Officials said the measures would cost about £5bn and would be funded partly by a temporary tax on large energy companies.', 'Critics argued that the package did not go far enough, while business groups warned of the impact on investment.', 'The prime minister insisted the scheme was fair and said further steps could follow in the spring.'];
+  const S = ['The government announced a new plan on Monday to tackle rising energy prices, saying households would receive direct support this winter.', 'Officials at the Bank of England said the measures would cost about £5bn and would be funded partly by a temporary tax on large energy companies.', 'Critics argued that the package did not go far enough, while business groups warned of the impact on investment.', 'The prime minister insisted the scheme was fair and said further steps could follow in the spring.'];
   const body = `<p>${S[0]}</p><figure><img src="x"><figcaption><p>Photograph: someone</p></figcaption></figure><p>${S[1]}</p><aside><p>Related: something else</p></aside><p>${S[2]}</p><h2>Next steps</h2><p>${S[3]}</p>`;
   const TH = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300"><rect width="500" height="300" fill="#8aa7c8"/><circle cx="380" cy="90" r="50" fill="#f3d27a"/><path d="M0 300 L160 150 L280 260 L360 200 L500 300z" fill="#3f5f7f"/></svg>');
   const mk = (id, sec, type, wc) => ({ id, type, sectionId: sec, sectionName: sec[0].toUpperCase() + sec.slice(1), webTitle: 'Title ' + id, webUrl: 'https://example.com/' + id, webPublicationDate: '2026-12-25T06:00:00Z', fields: { headline: 'Headline for ' + id, trailText: '<strong>Trail</strong> text for ' + id, byline: 'A Reporter', wordcount: String(wc), body, thumbnail: wc >= 700 ? TH : '' } });
@@ -1735,7 +1798,7 @@ if (MOCK) {
       if (/Translate these English news headlines/.test(prompt)) { const n = +prompt.match(/exactly (\d+) strings/)[1]; out = { t: Array.from({ length: n }, (_, i) => `確認用の見出し ${i + 1}`) }; }
       else if (/For EACH word in the list/.test(prompt)) { const ws = prompt.split('Words: ')[1].split(', '); out = { g: Object.fromEntries(ws.map(w => [w.trim(), '名詞|確認用「' + w.trim() + '」'])) }; }
       else if (/Translate each numbered/.test(prompt)) { const n = +prompt.match(/exactly (\d+) strings/)[1]; out = { t: Array.from({ length: n }, (_, i) => `（確認用の訳 ${i + 1}）`) }; }
-      else if (/"vocab":\[/.test(prompt)) out = { vocab: [{ w: 'tackle', lemma: 'tackle', pos: '動詞', ipa: '/ˈtækl/', ja: '取り組む', other: 'タックルする', ex: 'We must tackle this problem.', exja: 'この問題に取り組まねばならない。', der: [{ w: 'tackler', pos: '名詞', ja: 'タックルする人' }] }, { w: 'go far enough', lemma: 'go far enough', pos: '熟語', ipa: '', ja: '十分である', other: '', ex: 'The plan does not go far enough.', exja: 'その計画は不十分だ。', der: [] }], points: [{ text: 'did not go far enough', kind: '慣用表現', title: 'not go far enough', ja: '「十分ではない、手ぬるい」。対策や改革が物足りないと批判するときの決まった言い方。', ex: 'The new rules do not go far enough.', exja: '新しい規則は不十分だ。' }], quiz: [{ kind: 'content', q: 'What did the government announce?', choices: ['A plan on energy prices', 'A new airport', 'A sports event', 'A school holiday'], a: 0, why: '第1段落。' }, { kind: 'vocab', w: 'tackle', q: '“tackle” の記事での意味は？', choices: ['取り組む', '避ける', '売る', '描く'], a: 0, why: 'tackle rising energy prices＝高騰に取り組む。' }] };
+      else if (/"vocab":\[/.test(prompt)) out = { vocab: [{ w: 'tackle', lemma: 'tackle', pos: '動詞', ipa: '/ˈtækl/', ja: '取り組む', other: 'タックルする', ex: 'We must tackle this problem.', exja: 'この問題に取り組まねばならない。', der: [{ w: 'tackler', pos: '名詞', ja: 'タックルする人' }] }, { w: 'go far enough', lemma: 'go far enough', pos: '熟語', ipa: '', ja: '十分である', other: '', ex: 'The plan does not go far enough.', exja: 'その計画は不十分だ。', der: [] }], names: [{ text: 'Bank of England', also: [], kind: '組織', ja: 'イングランド銀行', note: '英国の中央銀行（確認用の説明）。' }], points: [{ text: 'did not go far enough', kind: '慣用表現', title: 'not go far enough', ja: '「十分ではない、手ぬるい」。対策や改革が物足りないと批判するときの決まった言い方。', ex: 'The new rules do not go far enough.', exja: '新しい規則は不十分だ。' }], quiz: [{ kind: 'content', q: 'What did the government announce?', choices: ['A plan on energy prices', 'A new airport', 'A sports event', 'A school holiday'], a: 0, why: '第1段落。' }, { kind: 'vocab', w: 'tackle', q: '“tackle” の記事での意味は？', choices: ['取り組む', '避ける', '売る', '描く'], a: 0, why: 'tackle rising energy prices＝高騰に取り組む。' }] };
       else { const w = prompt.match(/tapped the word "([^"]+)"/)[1]; out = { w, lemma: w.toLowerCase(), pos: '名詞', ipa: '/test/', ja: '確認用の意味', other: '', phrase: { text: '', ja: '' }, ex: 'An example with ' + w + '.', exja: '例文の訳', der: [{ w: w + 'ness', pos: '名詞', ja: '派生語' }] }; }
       return J({ candidates: [{ content: { parts: [{ text: '```json\n' + JSON.stringify(out) + '\n```' }] } }] });
     }
